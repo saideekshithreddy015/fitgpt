@@ -58,3 +58,14 @@ class CoachMessage(Base):
     role: Mapped[str] = mapped_column(String(20))
     content: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class DailyLog(Base):
+    __tablename__ = "daily_logs"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    category: Mapped[str] = mapped_column(String(30), index=True)
+    summary: Mapped[str] = mapped_column(String(500))
+    data_json: Mapped[str] = mapped_column(Text, default="{}")
+    logged_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+    user = relationship("User")
