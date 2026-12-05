@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FitGPT — Your fitness companion</title><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar"><div class="brand">Fit<span>GPT</span></div><div id="user-area"><button id="logout" class="ghost hidden">Log out</button></div></header>
+<main class="shell">
+<section id="auth-view" class="auth-grid">
+  <div class="hero"><p class="eyebrow">FITNESS • NUTRITION • CONSISTENCY</p><h1>Build strength.<br><span>Track progress.</span></h1><p>Your simple space for food logs, workouts, and practical coaching.</p></div>
+  <div class="panel"><div class="tabs"><button id="login-tab" class="active">Login</button><button id="register-tab">Create account</button></div>
+    <form id="auth-form"><label id="name-wrap" class="hidden">Name<input id="name" minlength="2"></label><label>Email<input id="email" type="email" required></label><label>Password<input id="password" type="password" minlength="8" required></label><button class="primary" type="submit" id="auth-submit">Login</button><p id="auth-error" class="error"></p></form>
+  </div>
+</section>
+<section id="app-view" class="hidden">
+  <div class="welcome"><div><p class="eyebrow">YOUR DAILY OVERVIEW</p><h1>Welcome back, <span id="welcome-name">athlete</span></h1><p>Small consistent actions add up.</p></div><div class="date-chip" id="today"></div></div>
+  <div class="stats" id="stats"></div>
+  <div class="grid">
+    <section class="panel"><h2>Fitness profile</h2><form id="profile-form" class="form-grid">
+      <label>Age<input id="age" type="number" min="13" max="100" required></label><label>Sex<select id="sex"><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></label>
+      <label>Height (cm)<input id="height" type="number" step=".1" required></label><label>Weight (kg)<input id="weight" type="number" step=".1" required></label>
+      <label>Activity<select id="activity"><option value="sedentary">Sedentary</option><option value="light">Light</option><option value="moderate" selected>Moderate</option><option value="active">Active</option><option value="very_active">Very active</option></select></label>
+      <label>Goal<select id="goal"><option value="maintenance">Maintenance</option><option value="fat_loss">Fat loss</option><option value="muscle_gain">Muscle gain</option></select></label>
+      <button class="primary span-2">Save profile</button></form><p id="profile-message" class="muted"></p></section>
+    <section class="panel"><h2>Log food</h2><form id="food-form"><label>Food and portion<input id="food-text" placeholder="e.g. cooked rice 200 g" required></label><button type="button" id="estimate-food" class="secondary">Suggest estimate</button><div class="form-grid"><label>Quantity (g)<input id="food-qty" type="number" value="100" min="1" required></label><label>Calories<input id="food-cal" type="number" min="0" required></label><label>Protein (g)<input id="food-pro" type="number" min="0" step=".1" required></label><label>Carbs (g)<input id="food-carb" type="number" min="0" step=".1" required></label><label>Fat (g)<input id="food-fat" type="number" min="0" step=".1" required></label><label>Fibre (g)<input id="food-fibre" type="number" min="0" step=".1" value="0"></label></div><p id="food-note" class="muted">Estimates need your confirmation before saving.</p><button class="primary">Save food</button></form></section>
+    <section class="panel"><h2>Log workout</h2><form id="workout-form"><label>Activity<input id="workout-name" placeholder="e.g. strength training" required></label><div class="form-grid"><label>Duration (minutes)<input id="workout-duration" type="number" min="1" required></label><label>Intensity<select id="workout-intensity"><option value="light">Light</option><option value="moderate" selected>Moderate</option><option value="vigorous">Vigorous</option></select></label></div><button class="primary">Save workout</button><p id="workout-message" class="muted"></p></form></section>
+    <section class="panel"><h2>FitGPT coach</h2><form id="coach-form"><label>Ask a question<textarea id="coach-question" rows="3" placeholder="Help me plan a balanced training day..."></textarea></label><button class="primary">Ask FitGPT</button></form><div id="coach-answer" class="coach-answer"></div></section>
+  </div>
+  <div class="grid lower"><section class="panel"><h2>Today's food</h2><div id="food-list" class="list"></div></section><section class="panel"><h2>Recent workouts</h2><div id="workout-list" class="list"></div></section></div>
+</section>
+</main><script src="/app.js"></script>
+</body></html>

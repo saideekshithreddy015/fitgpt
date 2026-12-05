@@ -1,0 +1,107 @@
+from datetime import date
+from fastapi import FastAPI, Depends, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy.orm import Session
+from sqlalchemy import select
+from pathlib import Path
+from app.config import settings
+from app.database import Base, engine, get_db
+from app.models import User, FitnessProfile, FoodLog, WorkoutLog, CoachMessage
+from app.schemas import RegisterIn, LoginIn, ProfileIn, FoodIn, WorkoutIn, CoachIn
+from app.security import hash_password, verify_password, create_token, current_user
+from app.calculations import calculate_energy, estimate_workout_calories
+from app.services import daily_nutrition, workout_history, get_weight
+from app.ai import parse_food_estimate, coach_reply
+from app.ml import train_personal_calorie_model
+
+Base.metadata.create_all(bind=engine)
+app = FastAPI(title=settings.app_name, version="1.0.0", description="Fitness and nutrition tracking API")
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "app": settings.app_name}
+
+@app.post("/api/auth/register")
+def register(data: RegisterIn, db: Session = Depends(get_db)):
+    if db.scalar(select(User).where(User.email == data.email.lower())):
+        raise HTTPException(409, "Email already registered")
+    user = User(name=data.name.strip(), email=data.email.lower(), password_hash=hash_password(data.password))
+    db.add(user); db.commit(); db.refresh(user)
+    return {"access_token": create_token(user.id), "token_type": "bearer", "user": {"id": user.id, "name": user.name, "email": user.email}}
+
+@app.post("/api/auth/login")
+def login(data: LoginIn, db: Session = Depends(get_db)):
+    user = db.scalar(select(User).where(User.email == data.email.lower()))
+    if not user or not verify_password(data.password, user.password_hash):
+        raise HTTPException(401, "Incorrect email or password")
+    return {"access_token": create_token(user.id), "token_type": "bearer", "user": {"id": user.id, "name": user.name, "email": user.email}}
+
+@app.get("/api/users/me")
+def me(user: User = Depends(current_user)):
+    return {"id": user.id, "name": user.name, "email": user.email}
+
+@app.get("/api/profile")
+def get_profile(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    p = db.scalar(select(FitnessProfile).where(FitnessProfile.user_id == user.id))
+    if not p: return {"profile": None, "targets": None}
+    return {"profile": {"age":p.age,"sex":p.sex,"height_cm":p.height_cm,"weight_kg":p.weight_kg,"activity_level":p.activity_level,"goal":p.goal}, "targets": calculate_energy(p.age,p.sex,p.height_cm,p.weight_kg,p.activity_level,p.goal)}
+
+@app.put("/api/profile")
+def save_profile(data: ProfileIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    p = db.scalar(select(FitnessProfile).where(FitnessProfile.user_id == user.id))
+    if not p:
+        p = FitnessProfile(user_id=user.id, **data.model_dump()); db.add(p)
+    else:
+        for k,v in data.model_dump().items(): setattr(p,k,v)
+    db.commit()
+    return {"profile": data.model_dump(), "targets": calculate_energy(data.age,data.sex,data.height_cm,data.weight_kg,data.activity_level,data.goal)}
+
+@app.post("/api/foods/estimate")
+def estimate_food(payload: dict, user: User = Depends(current_user)):
+    text = str(payload.get("text", "")).strip()
+    if not text: raise HTTPException(400, "Enter a food description")
+    return parse_food_estimate(text)
+
+@app.post("/api/foods")
+def add_food(data: FoodIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    row = FoodLog(user_id=user.id, **data.model_dump()); db.add(row); db.commit(); db.refresh(row)
+    return {"id":row.id,"food_name":row.food_name,"quantity_g":row.quantity_g,"calories":row.calories,"protein_g":row.protein_g,"carbs_g":row.carbs_g,"fat_g":row.fat_g,"fibre_g":row.fibre_g,"logged_at":row.logged_at}
+
+@app.get("/api/foods/today")
+def foods_today(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    result = daily_nutrition(db, user.id, date.today())
+    return {"date":result["date"],"totals":result["totals"],"entries":[{"id":r.id,"food_name":r.food_name,"quantity_g":r.quantity_g,"calories":r.calories,"protein_g":r.protein_g,"carbs_g":r.carbs_g,"fat_g":r.fat_g,"fibre_g":r.fibre_g} for r in result["entries"]]}
+
+@app.post("/api/workouts")
+def add_workout(data: WorkoutIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    calories = estimate_workout_calories(data.activity, data.duration_min, data.intensity, get_weight(db,user.id))
+    row = WorkoutLog(user_id=user.id, calories_burned=calories, **data.model_dump()); db.add(row); db.commit(); db.refresh(row)
+    return {"id":row.id,"activity":row.activity,"duration_min":row.duration_min,"intensity":row.intensity,"calories_burned":row.calories_burned,"logged_at":row.logged_at}
+
+@app.get("/api/workouts")
+def workouts(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return [{"id":r.id,"activity":r.activity,"duration_min":r.duration_min,"intensity":r.intensity,"calories_burned":r.calories_burned,"logged_at":r.logged_at} for r in workout_history(db,user.id)]
+
+@app.post("/api/workouts/train-model")
+def train_model(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return train_personal_calorie_model(db,user.id)
+
+@app.post("/api/coach")
+def coach(data: CoachIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    reply = coach_reply(data.message)
+    db.add_all([CoachMessage(user_id=user.id,role="user",content=data.message),CoachMessage(user_id=user.id,role="assistant",content=reply)])
+    db.commit()
+    return {"reply":reply}
+
+@app.get("/api/dashboard")
+def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    nutrition = daily_nutrition(db,user.id,date.today())
+    p = db.scalar(select(FitnessProfile).where(FitnessProfile.user_id == user.id))
+    targets = calculate_energy(p.age,p.sex,p.height_cm,p.weight_kg,p.activity_level,p.goal) if p else None
+    recent = workout_history(db,user.id)[:5]
+    return {"name":user.name,"nutrition":nutrition["totals"],"targets":targets,"recent_workouts":[{"activity":w.activity,"duration_min":w.duration_min,"calories_burned":w.calories_burned} for w in recent]}
+
+if FRONTEND.exists():
+    app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")
