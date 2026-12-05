@@ -1,4 +1,5 @@
 from datetime import date
+import json
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -7,12 +8,13 @@ from sqlalchemy import select
 from pathlib import Path
 from app.config import settings
 from app.database import Base, engine, get_db
-from app.models import User, FitnessProfile, FoodLog, WorkoutLog, CoachMessage
+from app.models import User, FitnessProfile, FoodLog, WorkoutLog, CoachMessage, DailyLog
 from app.schemas import RegisterIn, LoginIn, ProfileIn, FoodIn, WorkoutIn, CoachIn
 from app.security import hash_password, verify_password, create_token, current_user
 from app.calculations import calculate_energy, estimate_workout_calories
 from app.services import daily_nutrition, workout_history, get_weight
 from app.ai import parse_food_estimate, coach_reply
+from app.unified_ai import interpret_message
 from app.ml import train_personal_calorie_model
 
 Base.metadata.create_all(bind=engine)
@@ -105,3 +107,59 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
 
 if FRONTEND.exists():
     app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")
+
+
+@app.post("/api/ai/interpret")
+def ai_interpret(payload: dict, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    message = str(payload.get("message", "")).strip()
+    if not message or len(message) > 2000:
+        raise HTTPException(400, "Enter a message up to 2,000 characters")
+    recent = db.scalars(select(DailyLog).where(DailyLog.user_id == user.id).order_by(DailyLog.logged_at.desc()).limit(8)).all()
+    context = {"recent_logs": [{"category": r.category, "summary": r.summary} for r in recent]}
+    result = interpret_message(message, context)
+    db.add_all([
+        CoachMessage(user_id=user.id, role="user", content=message),
+        CoachMessage(user_id=user.id, role="assistant", content=result.get("summary", "I reviewed your update."))
+    ])
+    db.commit()
+    return result
+
+
+@app.post("/api/ai/confirm")
+def ai_confirm(payload: dict, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    category = str(payload.get("category", ""))
+    summary = str(payload.get("summary", "")).strip()[:500]
+    data = payload.get("data") or {}
+    allowed = {"food", "workout", "steps", "water", "sleep", "weight", "note"}
+    if category not in allowed or not summary or not isinstance(data, dict):
+        raise HTTPException(400, "Invalid log confirmation")
+    row = DailyLog(user_id=user.id, category=category, summary=summary, data_json=json.dumps(data))
+    db.add(row)
+    if category == "food":
+        required = ("food_name", "quantity_g", "calories", "protein_g", "carbs_g", "fat_g")
+        if all(k in data for k in required):
+            db.add(FoodLog(user_id=user.id, food_name=str(data["food_name"])[:180],
+                quantity_g=float(data["quantity_g"]), calories=float(data["calories"]),
+                protein_g=float(data["protein_g"]), carbs_g=float(data["carbs_g"]),
+                fat_g=float(data["fat_g"]), fibre_g=float(data.get("fibre_g", 0))))
+    elif category == "workout":
+        if "activity" in data and "duration_min" in data:
+            duration = float(data["duration_min"])
+            intensity = data.get("intensity", "moderate")
+            if duration > 0 and intensity in ("light", "moderate", "vigorous"):
+                calories = estimate_workout_calories(str(data["activity"]), duration, intensity, get_weight(db, user.id))
+                db.add(WorkoutLog(user_id=user.id, activity=str(data["activity"])[:120],
+                    duration_min=duration, intensity=intensity, calories_burned=calories))
+    db.commit()
+    return {"saved": True, "id": row.id, "category": category, "summary": summary}
+
+
+@app.get("/api/logs/today")
+def logs_today(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(select(DailyLog).where(
+        DailyLog.user_id == user.id,
+        DailyLog.logged_at >= date.today()
+    ).order_by(DailyLog.logged_at.desc())).all()
+    return [{"id": r.id, "category": r.category, "summary": r.summary,
+             "data": json.loads(r.data_json or "{}"), "logged_at": r.logged_at}
+            for r in rows]
