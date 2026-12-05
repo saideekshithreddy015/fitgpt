@@ -2,20 +2,33 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FitGPT — Your fitness companion</title><link rel="stylesheet" href="/style.css">
+  <title>MacroFit — Your AI fitness companion</title><link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header class="topbar"><div class="brand">Fit<span>GPT</span></div><div id="user-area"><button id="logout" class="ghost hidden">Log out</button></div></header>
+<header class="topbar"><div class="brand">Macro<span>Fit</span></div><div id="user-area"><button id="logout" class="ghost hidden">Log out</button></div></header>
 <main class="shell">
 <section id="auth-view" class="auth-grid">
-  <div class="hero"><p class="eyebrow">FITNESS • NUTRITION • CONSISTENCY</p><h1>Build strength.<br><span>Track progress.</span></h1><p>Your simple space for food logs, workouts, and practical coaching.</p></div>
+  <div class="hero"><p class="eyebrow">FITNESS • NUTRITION • CONSISTENCY</p><h1>Build strength.<br><span>Track progress.</span></h1><p>One intelligent space for nutrition, training, movement and recovery — with AI at the centre.</p></div>
   <div class="panel"><div class="tabs"><button id="login-tab" class="active">Login</button><button id="register-tab">Create account</button></div>
     <form id="auth-form"><label id="name-wrap" class="hidden">Name<input id="name" minlength="2"></label><label>Email<input id="email" type="email" required></label><label>Password<input id="password" type="password" minlength="8" required></label><button class="primary" type="submit" id="auth-submit">Login</button><p id="auth-error" class="error"></p></form>
   </div>
 </section>
 <section id="app-view" class="hidden">
   <div class="welcome"><div><p class="eyebrow">YOUR DAILY OVERVIEW</p><h1>Welcome back, <span id="welcome-name">athlete</span></h1><p>Small consistent actions add up.</p></div><div class="date-chip" id="today"></div></div>
+  <section class="panel ai-hub">
+    <div class="ai-heading"><div><p class="eyebrow">YOUR EVERYDAY FITNESS COMPANION</p><h2>MacroFit AI</h2><p class="muted">Log naturally. Your AI understands food, training, activity and recovery.</p></div><span class="ai-orb">✦</span></div>
+    <form id="unified-ai-form"><label for="unified-message">Tell MacroFit what happened today</label><textarea id="unified-message" rows="3" placeholder="I ate 250 g rice and 2 eggs… or I walked 6,000 steps… or completed 4 sets of push-ups." required></textarea><div class="ai-actions"><span class="muted">AI will prepare a log for your review before saving.</span><button class="primary ai-submit" type="submit">✦ Understand my log</button></div></form>
+    <div id="ai-preview" class="ai-preview hidden"></div>
+  </section>
   <div class="stats" id="stats"></div>
+  <section class="panel quick-panel"><div class="section-heading"><div><p class="eyebrow">QUICK TRACKING</p><h2>Daily essentials</h2></div><span class="muted">Manual entry</span></div>
+    <div class="quick-grid">
+      <form id="water-form" class="quick-card"><b>💧 Water</b><label>Amount (ml)<input id="water-amount" type="number" min="1" placeholder="300" required></label><button class="secondary">Log water</button></form>
+      <form id="steps-form" class="quick-card"><b>👟 Steps</b><label>Today's steps<input id="steps-count" type="number" min="1" placeholder="6000" required></label><button class="secondary">Log steps</button></form>
+      <form id="sleep-form" class="quick-card"><b>🌙 Sleep</b><label>Hours slept<input id="sleep-hours" type="number" min=".1" max="24" step=".1" placeholder="7.5" required></label><button class="secondary">Log sleep</button></form>
+    </div><p id="quick-message" class="muted"></p>
+  </section>
+  <section class="panel activity-panel"><div class="section-heading"><div><p class="eyebrow">YOUR ACTIVITY</p><h2>Today's logbook</h2></div></div><div id="daily-log-list" class="list"></div></section>
   <div class="grid">
     <section class="panel"><h2>Fitness profile</h2><form id="profile-form" class="form-grid">
       <label>Age<input id="age" type="number" min="13" max="100" required></label><label>Sex<select id="sex"><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></label>
