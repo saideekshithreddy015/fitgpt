@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 let token = localStorage.getItem("fitgpt_token");
 let mode = "login";
+let pendingAiLog = null;
 const api = async (path, options={}) => {
   const headers = {"Content-Type":"application/json", ...(options.headers||{})};
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -14,10 +15,52 @@ function setMode(next){mode=next;$("login-tab").classList.toggle("active",mode==
 $("login-tab").onclick=()=>setMode("login");$("register-tab").onclick=()=>setMode("register");
 $("auth-form").onsubmit=async e=>{e.preventDefault();try{const payload={email:$("email").value,password:$("password").value};if(mode==="register")payload.name=$("name").value;const data=await api(mode==="login"?"/api/auth/login":"/api/auth/register",{method:"POST",body:JSON.stringify(payload)});token=data.access_token;localStorage.setItem("fitgpt_token",token);await loadDashboard();}catch(err){$("auth-error").textContent=err.message;}};
 $("logout").onclick=()=>{token=null;localStorage.removeItem("fitgpt_token");showApp(false);};
-async function loadDashboard(){const [me,profile,foods,workouts,dash]=await Promise.all([api("/api/users/me"),api("/api/profile"),api("/api/foods/today"),api("/api/workouts"),api("/api/dashboard")]);showApp(true);$("welcome-name").textContent=me.name;$("today").textContent=new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});const t=dash.targets||{};const n=foods.totals||{};$("stats").innerHTML=[["Calories",`${n.calories||0} kcal`,t.calorie_target?`Target ${t.calorie_target}`:"Add profile"],["Protein",`${n.protein_g||0} g`,t.protein_target_g?`Target ${t.protein_target_g} g`:"Add profile"],["BMI",t.bmi??"—","Estimate"],["BMR",t.bmr?`${t.bmr} kcal`:"—","Daily resting estimate"]].map(x=>`<div class="stat"><small>${x[0]}</small><strong>${x[1]}</strong><small>${x[2]}</small></div>`).join("");$("food-list").innerHTML=foods.entries.length?foods.entries.map(f=>`<div class="list-item"><span>${f.food_name} · ${f.quantity_g} g</span><b>${f.calories} kcal</b></div>`).join(""):"<p class='muted'>No food logged today yet.</p>";$("workout-list").innerHTML=workouts.length?workouts.slice(0,8).map(w=>`<div class="list-item"><span>${w.activity} · ${w.duration_min} min</span><b>${w.calories_burned} kcal</b></div>`).join(""):"<p class='muted'>No workouts logged yet.</p>";if(profile.profile){const p=profile.profile;$("age").value=p.age;$("sex").value=p.sex;$("height").value=p.height_cm;$("weight").value=p.weight_kg;$("activity").value=p.activity_level;$("goal").value=p.goal;}}
+async function loadDashboard(){const [me,profile,foods,workouts,dash]=await Promise.all([api("/api/users/me"),api("/api/profile"),api("/api/foods/today"),api("/api/workouts"),api("/api/dashboard")]);showApp(true);$("welcome-name").textContent=me.name;$("today").textContent=new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});const t=dash.targets||{};const n=foods.totals||{};$("stats").innerHTML=[["Calories",`${n.calories||0} kcal`,t.calorie_target?`Target ${t.calorie_target}`:"Add profile"],["Protein",`${n.protein_g||0} g`,t.protein_target_g?`Target ${t.protein_target_g} g`:"Add profile"],["BMI",t.bmi??"—","Estimate"],["BMR",t.bmr?`${t.bmr} kcal`:"—","Daily resting estimate"]].map(x=>`<div class="stat"><small>${x[0]}</small><strong>${x[1]}</strong><small>${x[2]}</small></div>`).join("");$("food-list").innerHTML=foods.entries.length?foods.entries.map(f=>`<div class="list-item"><span>${f.food_name} · ${f.quantity_g} g</span><b>${f.calories} kcal</b></div>`).join(""):"<p class='muted'>No food logged today yet.</p>";$("workout-list").innerHTML=workouts.length?workouts.slice(0,8).map(w=>`<div class="list-item"><span>${w.activity} · ${w.duration_min} min</span><b>${w.calories_burned} kcal</b></div>`).join(""):"<p class='muted'>No workouts logged yet.</p>";if(profile.profile){const p=profile.profile;$("age").value=p.age;$("sex").value=p.sex;$("height").value=p.height_cm;$("weight").value=p.weight_kg;$("activity").value=p.activity_level;$("goal").value=p.goal;}await refreshDailyLogs();}
 $("profile-form").onsubmit=async e=>{e.preventDefault();try{const data={age:+$("age").value,sex:$("sex").value,height_cm:+$("height").value,weight_kg:+$("weight").value,activity_level:$("activity").value,goal:$("goal").value};const out=await api("/api/profile",{method:"PUT",body:JSON.stringify(data)});$("profile-message").textContent=`Saved. Estimated maintenance: ${out.targets.tdee} kcal/day.`;await loadDashboard();}catch(err){$("profile-message").textContent=err.message;}};
 $("estimate-food").onclick=async()=>{try{const out=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text:$("food-text").value})});$("food-note").textContent=out.note||"Review this estimate before saving.";if(out.calories!==undefined){$("food-qty").value=out.quantity_g;$("food-cal").value=out.calories;$("food-pro").value=out.protein_g;$("food-carb").value=out.carbs_g;$("food-fat").value=out.fat_g;$("food-fibre").value=out.fibre_g;}}catch(err){$("food-note").textContent=err.message;}};
 $("food-form").onsubmit=async e=>{e.preventDefault();try{await api("/api/foods",{method:"POST",body:JSON.stringify({food_name:$("food-text").value,quantity_g:+$("food-qty").value,calories:+$("food-cal").value,protein_g:+$("food-pro").value,carbs_g:+$("food-carb").value,fat_g:+$("food-fat").value,fibre_g:+$("food-fibre").value})});$("food-note").textContent="Food saved.";await loadDashboard();}catch(err){$("food-note").textContent=err.message;}};
 $("workout-form").onsubmit=async e=>{e.preventDefault();try{const out=await api("/api/workouts",{method:"POST",body:JSON.stringify({activity:$("workout-name").value,duration_min:+$("workout-duration").value,intensity:$("workout-intensity").value})});$("workout-message").textContent=`Saved. Estimated ${out.calories_burned} kcal burned.`;await loadDashboard();}catch(err){$("workout-message").textContent=err.message;}};
 $("coach-form").onsubmit=async e=>{e.preventDefault();$("coach-answer").textContent="Thinking...";try{const out=await api("/api/coach",{method:"POST",body:JSON.stringify({message:$("coach-question").value})});$("coach-answer").textContent=out.reply;}catch(err){$("coach-answer").textContent=err.message;}};
 if(token)loadDashboard().catch(()=>{token=null;localStorage.removeItem("fitgpt_token");showApp(false);});else showApp(false);
+
+
+async function refreshDailyLogs(){
+  const host=$("daily-log-list"); if(!host || !token) return;
+  try{
+    const rows=await api("/api/logs/today");
+    host.innerHTML=rows.length?rows.map(r=>`<div class="list-item"><span><small class="log-category">${r.category}</small><br>${r.summary}</span><time>${new Date(r.logged_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</time></div>`).join(""):"<p class='muted'>Your confirmed daily logs will appear here.</p>";
+  }catch(e){host.innerHTML="<p class='muted'>Daily logbook is unavailable right now.</p>";}
+}
+function renderAiPreview(result){
+  pendingAiLog=result;
+  const host=$("ai-preview"); host.classList.remove("hidden");
+  const data=result.data||{};
+  const details=Object.entries(data).map(([k,v])=>`<div class="preview-row"><span>${k.replaceAll("_"," ")}</span><b>${v}</b></div>`).join("");
+  const questions=(result.questions||[]).map(q=>`<li>${q}</li>`).join("");
+  host.innerHTML=`<div class="preview-top"><div><span class="eyebrow">AI UNDERSTOOD</span><h3>${result.summary||"Review your log"}</h3></div><span class="category-pill">${result.category||"log"}</span></div>
+    ${details?'<div class="preview-data">'+details+'</div>':""}
+    ${questions?'<div class="questions"><b>Need to clarify</b><ul>'+questions+'</ul></div>':""}
+    <p class="muted">Check the details. Nothing is saved until you confirm.</p>
+    <div class="preview-buttons"><button id="confirm-ai-log" class="primary" type="button" ${result.category==="unknown"?"disabled":""}>Confirm & save</button><button id="discard-ai-log" class="secondary" type="button">Discard</button></div>`;
+  $("confirm-ai-log").onclick=async()=>{
+    try{
+      const out=await api("/api/ai/confirm",{method:"POST",body:JSON.stringify({category:result.category,summary:result.summary,data:result.data||{}})});
+      host.innerHTML=`<p class="success-text">✓ ${out.summary} — saved to your logbook.</p>`;
+      pendingAiLog=null; $("unified-message").value=""; await loadDashboard();
+    }catch(e){host.insertAdjacentHTML("beforeend",`<p class="error">${e.message}</p>`);}
+  };
+  $("discard-ai-log").onclick=()=>{pendingAiLog=null;host.classList.add("hidden");};
+}
+$("unified-ai-form").onsubmit=async e=>{
+  e.preventDefault(); const button=e.submitter; button.disabled=true; button.textContent="Understanding…";
+  try{const result=await api("/api/ai/interpret",{method:"POST",body:JSON.stringify({message:$("unified-message").value})});renderAiPreview(result);}
+  catch(err){const host=$("ai-preview");host.classList.remove("hidden");host.innerHTML=`<p class="error">${err.message}</p>`;}
+  finally{button.disabled=false;button.textContent="✦ Understand my log";}
+};
+async function quickLog(category,summary,data){
+  const out=await api("/api/ai/confirm",{method:"POST",body:JSON.stringify({category,summary,data})});
+  $("quick-message").textContent="✓ "+out.summary; await loadDashboard();
+}
+$("water-form").onsubmit=async e=>{e.preventDefault();try{const ml=+$("water-amount").value;await quickLog("water",`Water intake: ${ml} ml`,{amount_ml:ml});e.target.reset();}catch(err){$("quick-message").textContent=err.message;}};
+$("steps-form").onsubmit=async e=>{e.preventDefault();try{const steps=+$("steps-count").value;await quickLog("steps",`Walking: ${steps.toLocaleString()} steps (manual log)`,{steps,source:"manual"});e.target.reset();}catch(err){$("quick-message").textContent=err.message;}};
+$("sleep-form").onsubmit=async e=>{e.preventDefault();try{const hours=+$("sleep-hours").value;await quickLog("sleep",`Sleep: ${hours} hours`,{duration_min:hours*60});e.target.reset();}catch(err){$("quick-message").textContent=err.message;}};
