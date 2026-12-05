@@ -29,6 +29,14 @@ async function refreshDailyLogs(){
   try{
     const rows=await api("/api/logs/today");
     host.innerHTML=rows.length?rows.map(r=>`<div class="list-item"><span><small class="log-category">${r.category}</small><br>${r.summary}</span><time>${new Date(r.logged_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</time></div>`).join(""):"<p class='muted'>Your confirmed daily logs will appear here.</p>";
+    const water=rows.filter(r=>r.category==="water").reduce((sum,r)=>sum+(Number(r.data.amount_ml)||0),0);
+    const latestSteps=rows.find(r=>r.category==="steps");
+    const sleep=rows.filter(r=>r.category==="sleep").reduce((sum,r)=>sum+(Number(r.data.duration_min)||0),0)/60;
+    $("stats").insertAdjacentHTML("beforeend",[
+      ["Water",water?Math.round(water)+" ml":"—","Logged today"],
+      ["Steps",latestSteps?Number(latestSteps.data.steps||0).toLocaleString():"—",latestSteps?"Latest manual log":"No step log"],
+      ["Sleep",sleep?sleep.toFixed(1)+" h":"—","Logged today"]
+    ].map(x=>`<div class="stat"><small>${x[0]}</small><strong>${x[1]}</strong><small>${x[2]}</small></div>`).join(""));
   }catch(e){host.innerHTML="<p class='muted'>Daily logbook is unavailable right now.</p>";}
 }
 function renderAiPreview(result){
