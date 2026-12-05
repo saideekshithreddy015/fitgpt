@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, time
 import json
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.responses import FileResponse
@@ -105,8 +105,6 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
     recent = workout_history(db,user.id)[:5]
     return {"name":user.name,"nutrition":nutrition["totals"],"targets":targets,"recent_workouts":[{"activity":w.activity,"duration_min":w.duration_min,"calories_burned":w.calories_burned} for w in recent]}
 
-if FRONTEND.exists():
-    app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")
 
 
 @app.post("/api/ai/interpret")
@@ -158,8 +156,12 @@ def ai_confirm(payload: dict, user: User = Depends(current_user), db: Session = 
 def logs_today(user: User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(DailyLog).where(
         DailyLog.user_id == user.id,
-        DailyLog.logged_at >= date.today()
+        DailyLog.logged_at >= datetime.combine(date.today(), time.min)
     ).order_by(DailyLog.logged_at.desc())).all()
     return [{"id": r.id, "category": r.category, "summary": r.summary,
              "data": json.loads(r.data_json or "{}"), "logged_at": r.logged_at}
             for r in rows]
+
+
+if FRONTEND.exists():
+    app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")
