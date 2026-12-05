@@ -1,5 +1,7 @@
 import json
+import re
 from app.config import settings
+from app.ai import parse_food_estimate
 
 SYSTEM_PROMPT = """You are MacroFit, an integrated fitness logging assistant.
 Interpret one user message as a possible food, workout, steps, water, sleep, body-weight,
@@ -61,6 +63,20 @@ def interpret_message(message: str, context: dict | None = None) -> dict:
         if match:
             steps = int(match.group(1).replace(",", ""))
             return {"category":"steps","summary":f"Walking: {steps:,} steps (manual log)","data":{"steps":steps,"source":"manual"},"questions":[],"needs_confirmation":True}
+    if any(word in low for word in ("workout", "trained", "training", "walk", "ran", "running", "cycling", "cricket", "gym")):
+        duration = re.search(r"(\\d+(?:\\.\\d+)?)\\s*(minutes?|mins?|hours?|hrs?)", low)
+        if duration:
+            value = float(duration.group(1))
+            mins = value * 60 if duration.group(2).startswith(("hour", "hr")) else value
+            activity = next((name for name in ("walking","running","cycling","cricket","strength training","gym") if name in low), "workout")
+            return {"category":"workout","summary":f"{activity.title()} for {mins:g} minutes","data":{"activity":activity,"duration_min":mins,"intensity":"moderate"},"questions":[],"needs_confirmation":True}
+    if any(word in low for word in ("ate", "had", "meal", "food", "rice", "egg", "banana", "chicken", "paneer")):
+        estimate = parse_food_estimate(text)
+        if "calories" in estimate:
+            quantity = re.search(r"(\\d+(?:\\.\\d+)?)\\s*g", low)
+            grams = float(quantity.group(1)) if quantity else float(estimate.get("quantity_g", 100))
+            factor = grams / 100
+            return {"category":"food","summary":f"Estimated {grams:g} g {estimate['food_name']}; review the estimate before saving.","data":{"food_name":estimate["food_name"],"quantity_g":grams,"calories":round(estimate["calories"]*factor,1),"protein_g":round(estimate["protein_g"]*factor,1),"carbs_g":round(estimate["carbs_g"]*factor,1),"fat_g":round(estimate["fat_g"]*factor,1),"fibre_g":round(estimate["fibre_g"]*factor,1),"estimated":True},"questions":[],"needs_confirmation":True}
     if "sleep" in low:
         import re
         match = re.search(r"(\d+(?:\.\d+)?)\s*(hours?|hrs?)", low)
