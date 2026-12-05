@@ -50,37 +50,37 @@ def interpret_message(message: str, context: dict | None = None) -> dict:
 
     text = message.strip()
     low = text.lower()
-    if any(word in low for word in ("water", "drank", "drink", "ml", "litre", "liter")):
-        import re
-        match = re.search(r"(\d+(?:\.\d+)?)\s*(ml|l|litre|liter)", low)
-        if match:
-            amount = float(match.group(1))
-            ml = amount * 1000 if match.group(2) in ("l", "litre", "liter") else amount
-            return {"category":"water","summary":f"Water intake: {ml:g} ml","data":{"amount_ml":ml},"questions":[],"needs_confirmation":True}
-    if "step" in low:
-        import re
-        match = re.search(r"(\d[\d,]*)\s*steps?", low)
-        if match:
-            steps = int(match.group(1).replace(",", ""))
-            return {"category":"steps","summary":f"Walking: {steps:,} steps (manual log)","data":{"steps":steps,"source":"manual"},"questions":[],"needs_confirmation":True}
+    match = re.search(r"(\d+(?:\.\d+)?)\s*(ml|l|litre|liter)", low)
+    if match and any(word in low for word in ("water", "drank", "drink", "ml", "litre", "liter")):
+        amount = float(match.group(1))
+        ml = amount * 1000 if match.group(2) in ("l", "litre", "liter") else amount
+        return {"category": "water", "summary": f"Water intake: {ml:g} ml", "data": {"amount_ml": ml}, "questions": [], "needs_confirmation": True}
+
+    match = re.search(r"(\d[\d,]*)\s*steps?", low)
+    if match:
+        steps = int(match.group(1).replace(",", ""))
+        return {"category": "steps", "summary": f"Walking: {steps:,} steps (manual log)", "data": {"steps": steps, "source": "manual"}, "questions": [], "needs_confirmation": True}
+
     if any(word in low for word in ("workout", "trained", "training", "walk", "ran", "running", "cycling", "cricket", "gym")):
-        duration = re.search(r"(\d+(?:\\.\d+)?)\\s*(minutes?|mins?|hours?|hrs?)", low)
+        duration = re.search(r"(\d+(?:\.\d+)?)\s*(minutes?|mins?|hours?|hrs?)", low)
         if duration:
             value = float(duration.group(1))
             mins = value * 60 if duration.group(2).startswith(("hour", "hr")) else value
-            activity = next((name for name in ("walking","running","cycling","cricket","strength training","gym") if name in low), "workout")
-            return {"category":"workout","summary":f"{activity.title()} for {mins:g} minutes","data":{"activity":activity,"duration_min":mins,"intensity":"moderate"},"questions":[],"needs_confirmation":True}
+            activity = next((name for name in ("walking", "running", "cycling", "cricket", "strength training", "gym") if name in low), "workout")
+            return {"category": "workout", "summary": f"{activity.title()} for {mins:g} minutes", "data": {"activity": activity, "duration_min": mins, "intensity": "moderate"}, "questions": [], "needs_confirmation": True}
+
     if any(word in low for word in ("ate", "had", "meal", "food", "rice", "egg", "banana", "chicken", "paneer")):
         estimate = parse_food_estimate(text)
         if "calories" in estimate:
-            quantity = re.search(r"(\d+(?:\\.\d+)?)\\s*g", low)
+            quantity = re.search(r"(\d+(?:\.\d+)?)\s*g", low)
             grams = float(quantity.group(1)) if quantity else float(estimate.get("quantity_g", 100))
             factor = grams / 100
-            return {"category":"food","summary":f"Estimated {grams:g} g {estimate['food_name']}; review the estimate before saving.","data":{"food_name":estimate["food_name"],"quantity_g":grams,"calories":round(estimate["calories"]*factor,1),"protein_g":round(estimate["protein_g"]*factor,1),"carbs_g":round(estimate["carbs_g"]*factor,1),"fat_g":round(estimate["fat_g"]*factor,1),"fibre_g":round(estimate["fibre_g"]*factor,1),"estimated":True},"questions":[],"needs_confirmation":True}
+            return {"category": "food", "summary": f"Estimated {grams:g} g {estimate['food_name']}; review the estimate before saving.", "data": {"food_name": estimate["food_name"], "quantity_g": grams, "calories": round(estimate["calories"] * factor, 1), "protein_g": round(estimate["protein_g"] * factor, 1), "carbs_g": round(estimate["carbs_g"] * factor, 1), "fat_g": round(estimate["fat_g"] * factor, 1), "fibre_g": round(estimate["fibre_g"] * factor, 1), "estimated": True}, "questions": [], "needs_confirmation": True}
+
     if "sleep" in low:
-        import re
         match = re.search(r"(\d+(?:\.\d+)?)\s*(hours?|hrs?)", low)
         if match:
-            mins = float(match.group(1))*60
-            return {"category":"sleep","summary":f"Sleep: {match.group(1)} hours","data":{"duration_min":mins},"questions":[],"needs_confirmation":True}
-    return {"category":"unknown","summary":"I need a little more detail to log this accurately.","data":{},"questions":["Is this a meal, workout, steps, water, sleep, or body-weight update? Please include the amount or duration."],"needs_confirmation":True}
+            mins = float(match.group(1)) * 60
+            return {"category": "sleep", "summary": f"Sleep: {match.group(1)} hours", "data": {"duration_min": mins}, "questions": [], "needs_confirmation": True}
+
+    return {"category": "unknown", "summary": "I need a little more detail to log this accurately.", "data": {}, "questions": ["Is this a meal, workout, steps, water, sleep, or body-weight update? Please include the amount or duration."], "needs_confirmation": True}
