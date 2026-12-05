@@ -17,7 +17,7 @@ from app.ml import train_personal_calorie_model
 
 Base.metadata.create_all(bind=engine)
 app = FastAPI(title=settings.app_name, version="1.0.0", description="Fitness and nutrition tracking API")
-FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
+FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
 
 @app.get("/api/health")
 def health():
