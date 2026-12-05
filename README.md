@@ -1,6 +1,6 @@
-# FitGPT
+# MacroFit
 
-FitGPT is a beginner-friendly AI-assisted fitness and nutrition tracker built with **FastAPI, SQLite, SQLAlchemy, and plain HTML/CSS/JavaScript**.
+MacroFit is an AI-centred fitness and nutrition tracker built with **FastAPI, SQLite, SQLAlchemy, and plain HTML/CSS/JavaScript**.
 
 ## Features
 - User registration, login, and JWT authentication
@@ -8,11 +8,13 @@ FitGPT is a beginner-friendly AI-assisted fitness and nutrition tracker built wi
 - Food logging with editable nutrition estimates and daily macro totals
 - Workout logging with MET-based calorie estimates
 - Optional personal workout-calorie model that trains only after enough real user logs exist
-- AI coach endpoint with optional Groq integration; safe fallback when no API key is configured
+- Unified AI logging preview for food, workouts, steps, water, sleep and body weight
+- Daily activity logbook with confirm-before-save workflow
+- AI coach and structured natural-language interpretation with optional Groq integration
 - Responsive dashboard and history views
 - Tests, Dockerfile, and deployment notes
 
-> Nutrition values are estimates. Confirm food portions and nutrition before saving. FitGPT is not a medical service.
+> Nutrition values are estimates. Confirm food portions and nutrition before saving. MacroFit is not a medical service.
 
 ## Run locally (Windows PowerShell)
 ```powershell
@@ -32,6 +34,10 @@ Set `SECRET_KEY` to a long random value before deployment. `GROQ_API_KEY` is opt
 - `backend/app/` – API, database, models, schemas, services
 - `frontend/` – static web app served by FastAPI
 - `backend/tests/` – automated tests
+
+## MacroFit web-first roadmap
+
+The current web milestone adds a unified AI log composer, review-before-save workflow, quick water/steps/sleep forms, and a daily logbook. Manual steps are clearly labelled; browser-only websites cannot reliably collect background pedometer data. Future milestones include richer exercise/set tracking, history comparisons, weekly reports, nutrition estimates with provenance, and supported health-data integrations.
 
 ## Seven project phases
 1. Foundation, configuration, database, authentication
