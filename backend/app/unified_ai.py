@@ -1,0 +1,70 @@
+import json
+from app.config import settings
+
+SYSTEM_PROMPT = """You are MacroFit, an integrated fitness logging assistant.
+Interpret one user message as a possible food, workout, steps, water, sleep, body-weight,
+or general fitness log. Return ONLY valid JSON with keys:
+category (food|workout|steps|water|sleep|weight|note|unknown),
+summary (short human-readable description),
+data (object with only clearly stated or reliably estimated fields),
+questions (array of missing details needed),
+needs_confirmation (boolean).
+Never invent a user's portion, workout duration, step count, water amount, sleep duration,
+or body weight. For food, estimates may be provided only when the food and portion are clear;
+mark estimated=true and explain uncertainty in summary. Do not claim device-tracked steps.
+If the user is asking a question rather than logging, use category=note and leave data empty.
+For workout logs capture activity, duration_min, intensity, exercise, sets, reps, and weight_kg
+when stated. For food capture food_name, quantity_g, calories, protein_g, carbs_g, fat_g,
+fibre_g when known. For water capture amount_ml; steps capture steps; sleep capture duration_min;
+weight capture weight_kg. Missing values belong in questions, not guessed values.
+"""
+
+def interpret_message(message: str, context: dict | None = None) -> dict:
+    if settings.groq_api_key:
+        try:
+            from groq import Groq
+            client = Groq(api_key=settings.groq_api_key)
+            response = client.chat.completions.create(
+                model=settings.groq_model,
+                messages=[
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": json.dumps({"message": message, "recent_context": context or {}}, ensure_ascii=False)}
+                ],
+                temperature=0.2,
+                max_tokens=700,
+                response_format={"type": "json_object"}
+            )
+            result = json.loads(response.choices[0].message.content)
+            allowed = {"food", "workout", "steps", "water", "sleep", "weight", "note", "unknown"}
+            if result.get("category") not in allowed:
+                raise ValueError("Invalid AI category")
+            result.setdefault("summary", "I interpreted your update.")
+            result.setdefault("data", {})
+            result.setdefault("questions", [])
+            result.setdefault("needs_confirmation", True)
+            return result
+        except Exception:
+            pass
+
+    text = message.strip()
+    low = text.lower()
+    if any(word in low for word in ("water", "drank", "drink", "ml", "litre", "liter")):
+        import re
+        match = re.search(r"(\d+(?:\.\d+)?)\s*(ml|l|litre|liter)", low)
+        if match:
+            amount = float(match.group(1))
+            ml = amount * 1000 if match.group(2) in ("l", "litre", "liter") else amount
+            return {"category":"water","summary":f"Water intake: {ml:g} ml","data":{"amount_ml":ml},"questions":[],"needs_confirmation":True}
+    if "step" in low:
+        import re
+        match = re.search(r"(\d[\d,]*)\s*steps?", low)
+        if match:
+            steps = int(match.group(1).replace(",", ""))
+            return {"category":"steps","summary":f"Walking: {steps:,} steps (manual log)","data":{"steps":steps,"source":"manual"},"questions":[],"needs_confirmation":True}
+    if "sleep" in low:
+        import re
+        match = re.search(r"(\d+(?:\.\d+)?)\s*(hours?|hrs?)", low)
+        if match:
+            mins = float(match.group(1))*60
+            return {"category":"sleep","summary":f"Sleep: {match.group(1)} hours","data":{"duration_min":mins},"questions":[],"needs_confirmation":True}
+    return {"category":"unknown","summary":"I need a little more detail to log this accurately.","data":{},"questions":["Is this a meal, workout, steps, water, sleep, or body-weight update? Please include the amount or duration."],"needs_confirmation":True}
