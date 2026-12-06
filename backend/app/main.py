@@ -13,8 +13,8 @@ from pathlib import Path
 from app.config import settings
 from app.database import Base, engine, get_db
 from app.models import User, FitnessProfile, FoodLog, WorkoutLog, CoachMessage, DailyLog
-from app.schemas import RegisterIn, LoginIn, ProfileIn, FoodIn, WorkoutIn, CoachIn
-from app.security import hash_password, verify_password, create_token, current_user
+from app.schemas import ProfileIn, FoodIn, WorkoutIn, CoachIn
+from app.security import hash_password, create_token, current_user
 from app.calculations import calculate_energy, estimate_workout_calories
 from app.services import daily_nutrition, workout_history, get_weight
 from app.ai import parse_food_estimate, coach_reply
@@ -34,22 +34,6 @@ FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
 @app.get("/api/health")
 def health():
     return {"status": "ok", "app": settings.app_name}
-
-@app.post("/api/auth/register")
-def register(data: RegisterIn, db: Session = Depends(get_db)):
-    if db.scalar(select(User).where(User.email == data.email.lower())):
-        raise HTTPException(409, "Email already registered")
-    user = User(name=data.name.strip(), email=data.email.lower(), password_hash=hash_password(data.password))
-    db.add(user); db.commit(); db.refresh(user)
-    return {"access_token": create_token(user.id), "token_type": "bearer", "user": {"id": user.id, "name": user.name, "email": user.email}}
-
-@app.post("/api/auth/login")
-def login(data: LoginIn, db: Session = Depends(get_db)):
-    user = db.scalar(select(User).where(User.email == data.email.lower()))
-    if not user or not verify_password(data.password, user.password_hash):
-        raise HTTPException(401, "Incorrect email or password")
-    return {"access_token": create_token(user.id), "token_type": "bearer", "user": {"id": user.id, "name": user.name, "email": user.email}}
-
 
 @app.get("/api/auth/google")
 async def google_login(request: Request):
