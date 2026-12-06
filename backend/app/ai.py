@@ -10,12 +10,26 @@ FOODS = {
     "whole milk": {"calories": 61, "protein_g": 3.2, "carbs_g": 4.8, "fat_g": 3.3, "fibre_g": 0},
 }
 
+def food_nutrition_for_quantity(food_name: str, quantity_g: float):
+    """Scale a known reference entry deterministically; return None if unknown."""
+    key = next((name for name in FOODS if name == food_name.lower().strip()), None)
+    if not key or quantity_g <= 0:
+        return None
+    factor = float(quantity_g) / 100.0
+    return {"food_name": key, "quantity_g": float(quantity_g),
+        **{name: round(value * factor, 1) for name, value in FOODS[key].items()}}
+
 def parse_food_estimate(text: str):
     low = text.lower()
-    for name, per100 in FOODS.items():
+    quantity = __import__("re").search(r"(\\d+(?:\\.\\d+)?)\\s*(?:g|grams?)\\b", low)
+    grams = float(quantity.group(1)) if quantity else 100.0
+    for name in FOODS:
         if name in low:
-            return {"food_name": name, "basis": "per 100 g", "quantity_g": 100, **per100, "needs_confirmation": True, "note": "Approximate reference values; confirm the actual portion and preparation."}
-    return {"food_name": text[:180], "needs_confirmation": True, "note": "No reliable matching food entry. Enter nutrition values from a label or trusted source before saving."}
+            values = food_nutrition_for_quantity(name, grams)
+            return {**values, "basis": "scaled from per-100 g reference", "needs_confirmation": True,
+                "note": "Approximate reference values; confirm the actual portion and preparation."}
+    return {"food_name": text[:180], "needs_confirmation": True,
+        "note": "No reliable matching food entry. Enter nutrition values from a label or trusted source before saving."}
 
 def coach_reply(message: str, profile: dict | None = None):
     if settings.groq_api_key:
