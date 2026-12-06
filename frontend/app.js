@@ -82,6 +82,10 @@ function showPage(page){
   document.querySelectorAll("[data-page]").forEach(button=>{
     button.classList.toggle("active",button.dataset.page===page);
   });
+  document.querySelectorAll(".grid, .lower").forEach(container=>{
+    const visibleChild=Array.from(container.children).some(child=>!child.classList.contains("hidden"));
+    container.classList.toggle("hidden",!visibleChild);
+  });
   if(page==="history") loadHistory(true);
 }
 document.querySelectorAll("[data-page]").forEach(button=>{
