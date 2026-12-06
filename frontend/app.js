@@ -20,7 +20,7 @@ $("profile-form").onsubmit=async e=>{e.preventDefault();try{const data={age:+$("
 $("estimate-food").onclick=async()=>{try{const out=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text:$("food-text").value})});$("food-note").textContent=out.note||"Review this estimate before saving.";if(out.calories!==undefined){$("food-qty").value=out.quantity_g;$("food-cal").value=out.calories;$("food-pro").value=out.protein_g;$("food-carb").value=out.carbs_g;$("food-fat").value=out.fat_g;$("food-fibre").value=out.fibre_g;}}catch(err){$("food-note").textContent=err.message;}};
 $("food-form").onsubmit=async e=>{e.preventDefault();try{await api("/api/foods",{method:"POST",body:JSON.stringify({food_name:$("food-text").value,quantity_g:+$("food-qty").value,calories:+$("food-cal").value,protein_g:+$("food-pro").value,carbs_g:+$("food-carb").value,fat_g:+$("food-fat").value,fibre_g:+$("food-fibre").value})});$("food-note").textContent="Food saved.";await loadDashboard();}catch(err){$("food-note").textContent=err.message;}};
 $("workout-form").onsubmit=async e=>{e.preventDefault();try{const out=await api("/api/workouts",{method:"POST",body:JSON.stringify({activity:$("workout-name").value,duration_min:+$("workout-duration").value,intensity:$("workout-intensity").value})});$("workout-message").textContent=`Saved. Estimated ${out.calories_burned} kcal burned.`;await loadDashboard();}catch(err){$("workout-message").textContent=err.message;}};
-if(token)loadDashboard().then(()=>showPage("dashboard")).catch(()=>{token=null;localStorage.removeItem("fitgpt_token");showApp(false);});else showApp(false);
+if(token)loadDashboard().then(()=>showPage("ai")).catch(()=>{token=null;localStorage.removeItem("fitgpt_token");showApp(false);});else showApp(false);
 
 
 async function refreshDailyLogs(){
@@ -81,7 +81,7 @@ $("unified-ai-form").onsubmit=async e=>{
   const field=$("unified-message");
   const message=field.value.trim();
   if(!message)return;
-  button.disabled=true; button.textContent="Thinking…";
+  button.disabled=true; button.textContent="…";
   appendChat("user",message);
   field.value="";
   try{
@@ -94,7 +94,7 @@ $("unified-ai-form").onsubmit=async e=>{
       appendChat("assistant",result.summary||"I've prepared a log for you to review below.");
     }
   }catch(err){appendChat("assistant","I couldn't complete that just now: "+err.message);}
-  finally{button.disabled=false;button.textContent="✦ Send message";}
+  finally{button.disabled=false;button.textContent="↑"; field.focus();}
 };
 async function quickLog(category,summary,data){
   const out=await api("/api/ai/confirm",{method:"POST",body:JSON.stringify({category,summary,data})});
@@ -153,3 +153,5 @@ async function loadHistory(reset=false){
 }
 $("history-refresh")?.addEventListener("click",()=>loadHistory(true));
 $("history-more")?.addEventListener("click",()=>loadHistory(false));
+
+$("unified-message")?.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("unified-ai-form").requestSubmit();}});
