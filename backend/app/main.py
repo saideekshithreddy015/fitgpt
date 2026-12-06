@@ -163,6 +163,26 @@ def start_training_session(payload: dict, user: User = Depends(current_user), db
     return {"id": row.id, "activity": row.activity, "status": row.status, "started_at": row.started_at}
 
 
+
+@app.post("/api/train/{session_id}/exercises")
+def add_training_exercise(session_id: int, payload: dict, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    row = db.scalar(select(WorkoutSession).where(
+        WorkoutSession.id == session_id, WorkoutSession.user_id == user.id,
+        WorkoutSession.status == "active"
+    ))
+    if not row:
+        raise HTTPException(404, "Active workout session not found")
+    exercise = str(payload.get("exercise", "")).strip()[:120]
+    sets = int(payload.get("sets", 1))
+    reps = int(payload.get("reps", 1))
+    weight_kg = float(payload.get("weight_kg", 0) or 0)
+    if not exercise or not 1 <= sets <= 100 or not 1 <= reps <= 1000 or not 0 <= weight_kg <= 1000:
+        raise HTTPException(400, "Enter a valid exercise, sets, reps and weight")
+    item = WorkoutSet(session_id=row.id, exercise=exercise, sets=sets, reps=reps, weight_kg=weight_kg)
+    db.add(item); db.commit(); db.refresh(item)
+    return {"id": item.id, "exercise": item.exercise, "sets": item.sets, "reps": item.reps, "weight_kg": item.weight_kg}
+
+
 @app.post("/api/train/{session_id}/finish")
 def finish_training_session(session_id: int, payload: dict, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Finish a timed session, calculate distance/pace/calories, and sync it to workouts."""
@@ -201,18 +221,6 @@ def finish_training_session(session_id: int, payload: dict, user: User = Depends
     row.avg_pace_sec_per_km = round(duration * 60 / (distance / 1000), 1) if distance >= 50 else None
     row.calories_burned = calories
     row.route_json = json.dumps(safe_route)
-    exercises = payload.get("exercises") or []
-    if not isinstance(exercises, list):
-        raise HTTPException(400, "Exercise details must be a list")
-    for item in exercises[:100]:
-        if not isinstance(item, dict):
-            continue
-        exercise = str(item.get("exercise", "")).strip()[:120]
-        sets = int(item.get("sets", 1))
-        reps = int(item.get("reps", 1))
-        weight_kg = float(item.get("weight_kg", 0) or 0)
-        if exercise and 1 <= sets <= 100 and 1 <= reps <= 1000 and 0 <= weight_kg <= 1000:
-            db.add(WorkoutSet(session_id=row.id, exercise=exercise, sets=sets, reps=reps, weight_kg=weight_kg))
     row.status = "completed"
     # Keep existing workout dashboard and history in sync through the shared workout log.
     workout = save_workout_log(db, user.id, {
@@ -246,7 +254,9 @@ def active_training_session(user: User = Depends(current_user), db: Session = De
     ).order_by(WorkoutSession.started_at.desc()))
     if not row:
         return None
-    return {"id": row.id, "activity": row.activity, "started_at": row.started_at, "status": row.status}
+    exercises = db.scalars(select(WorkoutSet).where(WorkoutSet.session_id == row.id)).all()
+    return {"id": row.id, "activity": row.activity, "started_at": row.started_at, "status": row.status,
+        "exercises": [{"exercise": x.exercise, "sets": x.sets, "reps": x.reps, "weight_kg": x.weight_kg} for x in exercises]}
 
 
 @app.get("/api/dashboard")
