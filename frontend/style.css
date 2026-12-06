@@ -58,3 +58,53 @@
 .ai-preview{order:initial;width:min(86%,760px);margin:0 0 12px;align-self:flex-start}
 .ai-preview .preview-buttons button{min-height:40px}
 @media(max-width:760px){.ai-hub{padding:14px;min-height:calc(100dvh - 145px)}.ai-conversation{max-height:calc(100dvh - 360px);min-height:260px;padding:12px 2px}.chat-bubble,.ai-preview{max-width:94%;width:94%}.chat-composer{border-radius:22px}.ai-heading .ai-orb{display:none}}
+
+
+/* Minimal ChatGPT-inspired workspace */
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#ececec;background:#0b0b0b}
+body{background:#0b0b0b;color:#ececec}
+.topbar.auth-topbar{background:#0b0b0b;border:0}
+body:has(#app-view:not(.hidden)) .auth-topbar{display:none}
+body:has(#app-view:not(.hidden)) .shell{max-width:none;margin:0;padding:0}
+#app-view{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh;background:#0b0b0b}
+.app-sidebar{height:100vh;position:sticky;top:0;display:flex;flex-direction:column;padding:18px 12px 12px;background:#111;border-right:1px solid #242424;color:#e5e5e5}
+.sidebar-brand{display:flex;align-items:center;gap:10px;padding:4px 10px 22px;font-size:17px;font-weight:650;letter-spacing:-.3px}
+.brand-mark{width:25px;height:25px;border:1px solid #666;border-radius:8px;display:grid;place-items:center;font-size:13px;color:#ddd}
+.sidebar-new-chat,.sidebar-nav button{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;margin:2px 0;border:0;border-radius:8px;background:transparent;color:#d4d4d4;text-align:left;font:inherit;font-size:14px;cursor:pointer}
+.sidebar-new-chat{border:1px solid #343434;margin-bottom:24px}
+.sidebar-new-chat:hover,.sidebar-nav button:hover,.sidebar-nav button.active{background:#252525;color:#fff}
+.nav-symbol{width:19px;text-align:center;color:#aaa;font-size:17px;line-height:1}
+.sidebar-label{padding:0 12px 8px;color:#858585;font-size:11px;font-weight:600;letter-spacing:.5px}
+.sidebar-nav{display:flex;flex-direction:column}
+.sidebar-spacer{flex:1}
+.sidebar-footer{display:flex;align-items:center;gap:10px;border-top:1px solid #292929;padding:13px 8px 3px;font-size:13px;color:#ddd}
+.profile-dot{width:27px;height:27px;display:grid;place-items:center;border-radius:50%;background:#343434;color:#eee;font-size:11px}
+.sidebar-logout{margin-left:auto;border:0;background:transparent;color:#aaa;font-size:20px;cursor:pointer}
+#logout{display:none!important}
+.app-content{min-width:0;padding:28px clamp(18px,4vw,56px) 40px;background:#0b0b0b}
+.app-content>.welcome,.app-content>.stats,.app-content>[data-page-section],.app-content>.grid{max-width:1120px;margin-left:auto;margin-right:auto}
+.app-nav{display:none}
+.panel,.stat,.quick-card{background:#151515;border:1px solid #292929;border-radius:12px;box-shadow:none}
+.ai-hub{max-width:920px!important;min-height:calc(100vh - 56px);margin:0 auto 20px!important;padding:0 0 10px;background:transparent;border:0;display:flex;flex-direction:column}
+.ai-heading{padding:8px 0 4px;border-bottom:1px solid #242424}
+.ai-heading h2{font-size:17px;font-weight:600;color:#e8e8e8}
+.ai-conversation{width:100%;max-width:820px;flex:1;min-height:300px;max-height:none;margin:24px auto 18px;padding:18px 0;background:transparent;border:0;overflow-y:auto}
+.chat-bubble{max-width:min(82%,720px);padding:12px 16px;border-radius:18px;font-size:15px;line-height:1.65}
+.chat-bubble.assistant{background:transparent;border:0;color:#e5e5e5;padding-left:0}
+.chat-bubble.user{background:#252525;border:1px solid #303030;color:#eee;border-bottom-right-radius:7px}
+.chat-composer{width:100%;max-width:820px;margin:0 auto;padding:9px 10px 9px 18px;background:#212121;border:1px solid #3a3a3a;border-radius:26px;box-shadow:none}
+.chat-composer textarea{color:#eee;min-height:28px}
+.chat-composer textarea::placeholder{color:#929292}
+.send-button{background:#e8e8e8;color:#111;width:36px;height:36px;flex-basis:36px;font-size:21px}
+.composer-hint{color:#777;font-size:11px}
+.eyebrow{color:#929292;letter-spacing:1.2px}
+.muted,.stat small{color:#929292}
+.brand span,.hero h1 span,.welcome h1 span{color:#ddd}
+.tabs button,.ghost,.secondary{background:#222;color:#ddd;border:1px solid #3a3a3a}
+.tabs .active,.app-nav button.active,.primary{background:#dedede;color:#111;border-color:#dedede}
+input,select,textarea{background:#101010;border-color:#393939;color:#eee}
+input:focus,select:focus,textarea:focus{border-color:#888}
+.quick-card{background:#111}
+.log-category{color:#aaa}
+.success-text{color:#ddd}
+@media(max-width:760px){#app-view{grid-template-columns:64px minmax(0,1fr)}.app-sidebar{padding:14px 7px}.sidebar-brand{justify-content:center;padding:4px 0 22px;font-size:0}.brand-mark{font-size:13px}.sidebar-new-chat,.sidebar-nav button{justify-content:center;padding:11px 4px;font-size:0;gap:0}.sidebar-new-chat .nav-symbol,.sidebar-nav .nav-symbol{font-size:18px}.sidebar-label,.sidebar-footer span:not(.profile-dot),.sidebar-logout{display:none}.sidebar-footer{justify-content:center;padding:12px 0 2px}.app-content{padding:16px 12px 24px}.ai-hub{min-height:calc(100dvh - 40px)}.ai-conversation{min-height:250px}.chat-bubble{max-width:94%}}
