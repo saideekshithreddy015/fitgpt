@@ -7,6 +7,9 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 1440
     groq_api_key: str | None = None
     groq_model: str = "llama-3.3-70b-versatile"
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    oauth_redirect_url: str | None = None
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 settings = Settings()
