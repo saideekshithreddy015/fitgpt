@@ -117,6 +117,15 @@ def workouts(user: User = Depends(current_user), db: Session = Depends(get_db)):
 def train_model(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return train_personal_calorie_model(db,user.id)
 
+@app.get("/api/coach/history")
+def coach_history(limit: int = 50, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    limit = max(1, min(limit, 100))
+    rows = db.scalars(select(CoachMessage).where(CoachMessage.user_id == user.id)
+        .order_by(CoachMessage.created_at.desc()).limit(limit)).all()
+    return [{"role":r.role,"content":r.content,"created_at":r.created_at}
+        for r in reversed(rows)]
+
+
 @app.post("/api/coach")
 def coach(data: CoachIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if not data.message.strip() or len(data.message) > 4000:
