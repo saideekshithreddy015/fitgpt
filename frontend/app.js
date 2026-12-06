@@ -119,6 +119,7 @@ function showPage(page){
     container.classList.toggle("hidden",!visibleChild);
   });
   if(page==="history") loadHistory(true);
+  if(page==="train") loadTrainSessions();
   if(page==="ai") loadCoachHistory();
 }
 document.querySelectorAll("[data-page]").forEach(button=>{
@@ -155,3 +156,36 @@ $("history-refresh")?.addEventListener("click",()=>loadHistory(true));
 $("history-more")?.addEventListener("click",()=>loadHistory(false));
 
 $("unified-message")?.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("unified-ai-form").requestSubmit();}});
+
+let activeTrainSession=null, trainWatchId=null, trainTimerId=null, trainRoute=[], trainExercises=[];
+function trainElapsed(){return activeTrainSession?Math.max(0,Math.floor((Date.now()-new Date(activeTrainSession.started_at+"Z").getTime())/1000)):0;}
+function trainClock(n){const h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;return [h,m,s].map(v=>String(v).padStart(2,"0")).join(":");}
+function updateTrainTimer(){
+ if(!activeTrainSession)return;
+ $("train-timer").textContent=trainClock(trainElapsed());
+ if(trainRoute.length>1){let meters=0;const rad=x=>x*Math.PI/180;for(let i=1;i<trainRoute.length;i++){const a=trainRoute[i-1],b=trainRoute[i],dl=rad(b.lat-a.lat),dn=rad(b.lng-a.lng),q=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2;meters+=6371000*2*Math.asin(Math.sqrt(q));}
+ $("train-distance").textContent=(meters/1000).toFixed(2)+" km";$("train-pace").textContent=meters>=50?((trainElapsed()/60)/(meters/1000)).toFixed(1)+" min/km":"—";}
+}
+function renderTrainExercises(){
+ $("train-exercise-list").innerHTML=trainExercises.length?trainExercises.map((x,i)=>"<div class='list-item'><span>"+escapeHtml(x.exercise)+" · "+x.sets+" × "+x.reps+(x.weight_kg?" · "+x.weight_kg+" kg":"")+"</span><button type='button' class='secondary' data-remove-exercise='"+i+"'>Remove</button></div>").join(""):"<p class='muted'>Add push-ups, pull-ups, squats or any exercise performed during this session.</p>";
+ document.querySelectorAll("[data-remove-exercise]").forEach(b=>b.onclick=()=>{trainExercises.splice(Number(b.dataset.removeExercise),1);renderTrainExercises();});
+}
+async function loadTrainSessions(){
+ try{const rows=await api("/api/train/sessions");$("train-session-list").innerHTML=rows.length?rows.map(x=>"<div class='list-item'><span><b>"+escapeHtml(x.activity)+"</b><br><small>"+(x.duration_min?x.duration_min.toFixed(1)+" min":"In progress")+(x.distance_m?" · "+(x.distance_m/1000).toFixed(2)+" km":"")+(x.exercises&&x.exercises.length?" · "+x.exercises.length+" exercises":"")+"</small></span><b>"+(x.calories_burned?Math.round(x.calories_burned)+" kcal":x.status)+"</b></div>").join(""):"<p class='muted'>Your completed sessions will appear here.</p>";}catch(e){$("train-session-list").textContent=e.message;}
+}
+function startTrainGps(){
+ const activity=$("train-activity").value.toLowerCase();
+ if(!["walking","running","cycling"].includes(activity)){$("gps-status").textContent="GPS not required for this activity";return;}
+ if(!navigator.geolocation){$("gps-status").textContent="GPS unavailable in this browser";return;}
+ $("gps-status").textContent="Waiting for GPS permission…";
+ trainWatchId=navigator.geolocation.watchPosition(pos=>{trainRoute.push({lat:pos.coords.latitude,lng:pos.coords.longitude,at:new Date(pos.timestamp).toISOString()});$("gps-status").textContent="GPS tracking · accuracy "+Math.round(pos.coords.accuracy)+" m";updateTrainTimer();},err=>{$("gps-status").textContent=err.code===1?"Location permission denied":"GPS signal unavailable";},{enableHighAccuracy:true,maximumAge:3000,timeout:15000});
+}
+$("train-start")?.addEventListener("click",async()=>{
+ try{const out=await api("/api/train/start",{method:"POST",body:JSON.stringify({activity:$("train-activity").value,intensity:$("train-intensity").value})});activeTrainSession=out;trainRoute=[];trainExercises=[];renderTrainExercises();$("train-start").disabled=true;$("train-end").disabled=false;$("train-activity").disabled=true;$("train-message").textContent="Workout started. Finish when you're done.";startTrainGps();updateTrainTimer();trainTimerId=setInterval(updateTrainTimer,1000);await loadTrainSessions();}catch(e){$("train-message").textContent=e.message;}
+});
+$("train-end")?.addEventListener("click",async()=>{
+ if(!activeTrainSession)return;$("train-end").disabled=true;
+ try{const out=await api("/api/train/"+activeTrainSession.id+"/finish",{method:"POST",body:JSON.stringify({route:trainRoute,exercises:trainExercises})});$("train-message").textContent="Session saved · "+out.duration_min+" min · "+(out.distance_m?(out.distance_m/1000).toFixed(2)+" km · ":"")+out.calories_burned+" estimated kcal";activeTrainSession=null;clearInterval(trainTimerId);trainTimerId=null;if(trainWatchId!==null)navigator.geolocation.clearWatch(trainWatchId);trainWatchId=null;$("train-start").disabled=false;$("train-end").disabled=true;$("train-activity").disabled=false;$("train-timer").textContent="00:00:00";$("train-distance").textContent="—";$("train-pace").textContent="—";await loadDashboard();await loadTrainSessions();}catch(e){$("train-message").textContent=e.message;$("train-end").disabled=false;}
+});
+$("train-add-exercise")?.addEventListener("click",()=>{const exercise=$("train-exercise").value.trim();if(!exercise)return;trainExercises.push({exercise:exercise,sets:+$("train-sets").value,reps:+$("train-reps").value,weight_kg:+$("train-weight").value||0});$("train-exercise").value="";renderTrainExercises();});
+$("train-refresh")?.addEventListener("click",loadTrainSessions);
