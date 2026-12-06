@@ -84,4 +84,34 @@ def coach_reply(message: str, profile: dict | None = None, history: list[dict] |
             pass
     return ("I'm here to help with your food, training, recovery and everyday questions. "
             "The AI service is temporarily unavailable, so I couldn't generate a full response just now. "
+            "Please try again in a moment.")    # Groq is the primary conversational engine for MacroFitGPT.
+    if settings.groq_api_key:
+        try:
+            from groq import Groq
+            client = Groq(api_key=settings.groq_api_key)
+            result = client.chat.completions.create(
+                model=settings.groq_model,
+                messages=messages,
+                temperature=0.55,
+                max_tokens=900
+            )
+            return result.choices[0].message.content
+        except Exception:
+            pass
+    # Optional OpenAI fallback is retained, but is never required when Groq is configured.
+    if settings.openai_api_key:
+        try:
+            from openai import OpenAI
+            client = OpenAI(api_key=settings.openai_api_key)
+            result = client.responses.create(
+                model=settings.openai_model,
+                instructions=system,
+                input=messages[1:],
+                max_output_tokens=900
+            )
+            return result.output_text
+        except Exception:
+            pass
+    return ("I'm here to help with your food, training, recovery and everyday questions. "
+            "The AI service is temporarily unavailable, so I couldn't generate a full response just now. "
             "Please try again in a moment.")
