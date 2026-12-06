@@ -52,17 +52,49 @@ function renderAiPreview(result){
   $("confirm-ai-log").onclick=async()=>{
     try{
       const out=await api("/api/ai/confirm",{method:"POST",body:JSON.stringify({category:result.category,summary:result.summary,data:result.data||{}})});
-      host.innerHTML=`<p class="success-text">✓ ${out.summary} — saved to your logbook.</p>`;
+      host.innerHTML=`<p class="success-text">✓ ${out.summary} — saved to your logbook.</p>`; appendChat("assistant","Saved! Your "+out.category+" entry is now in your shared MacroFitGPT logbook.");
       pendingAiLog=null; $("unified-message").value=""; await loadDashboard();
     }catch(e){host.insertAdjacentHTML("beforeend",`<p class="error">${e.message}</p>`);}
   };
   $("discard-ai-log").onclick=()=>{pendingAiLog=null;host.classList.add("hidden");};
 }
+function appendChat(role,content){
+  const host=$("ai-conversation"); if(!host)return;
+  const bubble=document.createElement("div");
+  bubble.className="chat-bubble "+(role==="user"?"user":"assistant");
+  bubble.textContent=content;
+  host.appendChild(bubble); host.scrollTop=host.scrollHeight;
+}
+async function loadCoachHistory(){
+  const host=$("ai-conversation"); if(!host||!token)return;
+  try{
+    const rows=await api("/api/coach/history?limit=60");
+    if(rows.length){
+      host.innerHTML="";
+      rows.forEach(row=>appendChat(row.role,row.content));
+    }
+  }catch(_){}
+}
 $("unified-ai-form").onsubmit=async e=>{
-  e.preventDefault(); const button=e.submitter; button.disabled=true; button.textContent="Understanding…";
-  try{const result=await api("/api/ai/interpret",{method:"POST",body:JSON.stringify({message:$("unified-message").value})});renderAiPreview(result);}
-  catch(err){const host=$("ai-preview");host.classList.remove("hidden");host.innerHTML=`<p class="error">${err.message}</p>`;}
-  finally{button.disabled=false;button.textContent="✦ Understand my log";}
+  e.preventDefault();
+  const button=e.submitter;
+  const field=$("unified-message");
+  const message=field.value.trim();
+  if(!message)return;
+  button.disabled=true; button.textContent="Thinking…";
+  appendChat("user",message);
+  field.value="";
+  try{
+    const result=await api("/api/ai/interpret",{method:"POST",body:JSON.stringify({message})});
+    if(result.category==="note"||result.category==="unknown"){
+      const answer=await api("/api/coach",{method:"POST",body:JSON.stringify({message})});
+      appendChat("assistant",answer.reply);
+    }else{
+      renderAiPreview(result);
+      appendChat("assistant",result.summary||"I've prepared a log for you to review below.");
+    }
+  }catch(err){appendChat("assistant","I couldn't complete that just now: "+err.message);}
+  finally{button.disabled=false;button.textContent="✦ Send message";}
 };
 async function quickLog(category,summary,data){
   const out=await api("/api/ai/confirm",{method:"POST",body:JSON.stringify({category,summary,data})});
@@ -87,6 +119,7 @@ function showPage(page){
     container.classList.toggle("hidden",!visibleChild);
   });
   if(page==="history") loadHistory(true);
+  if(page==="ai") loadCoachHistory();
 }
 document.querySelectorAll("[data-page]").forEach(button=>{
   button.addEventListener("click",()=>showPage(button.dataset.page));
