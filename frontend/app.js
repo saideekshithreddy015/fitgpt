@@ -20,7 +20,7 @@ $("profile-form").onsubmit=async e=>{e.preventDefault();try{const data={age:+$("
 $("estimate-food").onclick=async()=>{try{const out=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text:$("food-text").value})});$("food-note").textContent=out.note||"Review this estimate before saving.";if(out.calories!==undefined){$("food-qty").value=out.quantity_g;$("food-cal").value=out.calories;$("food-pro").value=out.protein_g;$("food-carb").value=out.carbs_g;$("food-fat").value=out.fat_g;$("food-fibre").value=out.fibre_g;}}catch(err){$("food-note").textContent=err.message;}};
 $("food-form").onsubmit=async e=>{e.preventDefault();try{await api("/api/foods",{method:"POST",body:JSON.stringify({food_name:$("food-text").value,quantity_g:+$("food-qty").value,calories:+$("food-cal").value,protein_g:+$("food-pro").value,carbs_g:+$("food-carb").value,fat_g:+$("food-fat").value,fibre_g:+$("food-fibre").value})});$("food-note").textContent="Food saved.";await loadDashboard();}catch(err){$("food-note").textContent=err.message;}};
 $("workout-form").onsubmit=async e=>{e.preventDefault();try{const out=await api("/api/workouts",{method:"POST",body:JSON.stringify({activity:$("workout-name").value,duration_min:+$("workout-duration").value,intensity:$("workout-intensity").value})});$("workout-message").textContent=`Saved. Estimated ${out.calories_burned} kcal burned.`;await loadDashboard();}catch(err){$("workout-message").textContent=err.message;}};
-if(token)loadDashboard().catch(()=>{token=null;localStorage.removeItem("fitgpt_token");showApp(false);});else showApp(false);
+if(token)loadDashboard().then(()=>showPage("dashboard")).catch(()=>{token=null;localStorage.removeItem("fitgpt_token");showApp(false);});else showApp(false);
 
 
 async function refreshDailyLogs(){
@@ -71,3 +71,48 @@ async function quickLog(category,summary,data){
 $("water-form").onsubmit=async e=>{e.preventDefault();try{const ml=+$("water-amount").value;await quickLog("water",`Water intake: ${ml} ml`,{amount_ml:ml});e.target.reset();}catch(err){$("quick-message").textContent=err.message;}};
 $("steps-form").onsubmit=async e=>{e.preventDefault();try{const steps=+$("steps-count").value;await quickLog("steps",`Walking: ${steps.toLocaleString()} steps (manual log)`,{steps,source:"manual"});e.target.reset();}catch(err){$("quick-message").textContent=err.message;}};
 $("sleep-form").onsubmit=async e=>{e.preventDefault();try{const hours=+$("sleep-hours").value;await quickLog("sleep",`Sleep: ${hours} hours`,{duration_min:hours*60});e.target.reset();}catch(err){$("quick-message").textContent=err.message;}};
+
+
+let historyOffset = 0;
+let historyHasMore = false;
+function showPage(page){
+  document.querySelectorAll("[data-page-section]").forEach(section=>{
+    section.classList.toggle("hidden",section.dataset.pageSection!==page);
+  });
+  document.querySelectorAll("[data-page]").forEach(button=>{
+    button.classList.toggle("active",button.dataset.page===page);
+  });
+  if(page==="history") loadHistory(true);
+}
+document.querySelectorAll("[data-page]").forEach(button=>{
+  button.addEventListener("click",()=>showPage(button.dataset.page));
+});
+function escapeHtml(value){
+  return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+}
+async function loadHistory(reset=false){
+  const host=$("history-list");
+  if(!host||!token)return;
+  if(reset){historyOffset=0;host.innerHTML="";}
+  try{
+    const result=await api("/api/history?limit=100&offset="+historyOffset);
+    const rows=result.items||[];
+    const html=rows.map(item=>{
+      const when=new Date(item.logged_at+"Z").toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"});
+      const details=item.type==="food"&&item.data?.calories!==undefined
+        ? " · "+Math.round(item.data.calories)+" kcal"
+        : item.type==="workout"&&item.data?.calories_burned!==undefined
+          ? " · "+Math.round(item.data.calories_burned)+" kcal burned" : "";
+      return '<div class="list-item"><span><small class="log-category">'+escapeHtml(item.type)+'</small><br>'+escapeHtml(item.summary)+escapeHtml(details)+'</span><time>'+escapeHtml(when)+'</time></div>';
+    }).join("");
+    if(reset) host.innerHTML=html||"<p class='muted'>Your saved history will appear here.</p>";
+    else if(html) host.insertAdjacentHTML("beforeend",html);
+    historyOffset+=rows.length;
+    historyHasMore=Boolean(result.has_more);
+    $("history-more").classList.toggle("hidden",!historyHasMore);
+  }catch(err){
+    if(reset)host.innerHTML='<p class="error">'+escapeHtml(err.message)+'</p>';
+  }
+}
+$("history-refresh")?.addEventListener("click",()=>loadHistory(true));
+$("history-more")?.addEventListener("click",()=>loadHistory(false));
