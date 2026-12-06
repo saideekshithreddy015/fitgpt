@@ -86,3 +86,14 @@ class WorkoutSession(Base):
     calories_burned: Mapped[float] = mapped_column(Float, default=0)
     intensity: Mapped[str] = mapped_column(String(20), default="moderate")
     route_json: Mapped[str] = mapped_column(Text, default="[]")
+
+
+class WorkoutSet(Base):
+    """Exercise details recorded inside a Train Workout session."""
+    __tablename__ = "workout_sets"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("workout_sessions.id"), index=True)
+    exercise: Mapped[str] = mapped_column(String(120))
+    sets: Mapped[int] = mapped_column(Integer, default=1)
+    reps: Mapped[int] = mapped_column(Integer, default=1)
+    weight_kg: Mapped[float] = mapped_column(Float, default=0)
