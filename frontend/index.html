@@ -5,7 +5,7 @@
   <title>MacroFitGPT — Your food. Your fitness. Your AI companion.</title><link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header class="topbar"><div class="brand">Macro<span>FitGPT</span></div><div id="user-area"><button id="logout" class="ghost hidden">Log out</button></div></header>
+<header class="topbar auth-topbar"><div class="brand">Macro<span>FitGPT</span></div><div id="user-area"><button id="logout" class="ghost hidden">Log out</button></div></header>
 <main class="shell">
 <section id="auth-view" class="auth-grid">
   <div class="hero"><p class="eyebrow">FITNESS • NUTRITION • CONSISTENCY</p><h1>Build strength.<br><span>Track progress.</span></h1><p>One intelligent space for nutrition, training, movement and recovery — with AI at the centre.</p></div>
@@ -18,10 +18,24 @@
   </div>
 </section>
 <section id="app-view" class="hidden">
-  <div class="welcome" data-page-section="dashboard"><div><p class="eyebrow">YOUR DAILY OVERVIEW</p><h1>Welcome back, <span id="welcome-name">athlete</span></h1><p>Small consistent actions add up.</p></div><div class="date-chip" id="today"></div></div>
-  <nav class="tabs app-nav" aria-label="Main navigation"><button type="button" data-page="dashboard" class="active">Overview</button><button type="button" data-page="ai">AI Companion</button><button type="button" data-page="food">Food Log</button><button type="button" data-page="workout">Workouts</button><button type="button" data-page="history">History</button></nav>
+  <aside class="app-sidebar" aria-label="Main navigation">
+    <div class="sidebar-brand"><span class="brand-mark">M</span><span>MacroFitGPT</span></div>
+    <button class="sidebar-new-chat" type="button" data-page="ai"><span class="nav-symbol">＋</span> New chat</button>
+    <div class="sidebar-label">Workspace</div>
+    <nav class="sidebar-nav">
+      <button type="button" data-page="dashboard"><span class="nav-symbol">◫</span> Overview</button>
+      <button type="button" data-page="ai" class="active"><span class="nav-symbol">◌</span> AI Companion</button>
+      <button type="button" data-page="food"><span class="nav-symbol">◧</span> Food log</button>
+      <button type="button" data-page="workout"><span class="nav-symbol">⌁</span> Workouts</button>
+      <button type="button" data-page="history"><span class="nav-symbol">◷</span> History</button>
+    </nav>
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-footer"><span class="profile-dot">M</span><span>My account</span><button id="logout" class="sidebar-logout" type="button">⋯</button></div>
+  </aside>
+  <div class="app-content">  <div class="welcome" data-page-section="dashboard"><div><p class="eyebrow">YOUR DAILY OVERVIEW</p><h1>Welcome back, <span id="welcome-name">athlete</span></h1><p>Small consistent actions add up.</p></div><div class="date-chip" id="today"></div></div>
+  
   <section class="panel ai-hub" data-page-section="ai">
-    <div class="ai-heading"><div><p class="eyebrow">YOUR EVERYDAY FITNESS COMPANION</p><h2>MacroFitGPT AI</h2><p class="muted">Log naturally. Your AI understands food, training, activity and recovery.</p></div><span class="ai-orb">✦</span></div>
+    <div class="ai-heading"><div><h2>MacroFitGPT</h2></div></div>
     <div id="ai-conversation" class="ai-conversation" aria-live="polite"><div class="chat-bubble assistant">Hey! I’m your MacroFitGPT companion. Ask me anything, or just tell me what you ate, drank, trained or did today. I’ll understand it naturally. ✨</div><div id="ai-preview" class="ai-preview hidden"></div></div>
     <form id="unified-ai-form" class="chat-composer"><textarea id="unified-message" rows="1" placeholder="Message MacroFitGPT…" aria-label="Message MacroFitGPT" required></textarea><button class="send-button" type="submit" aria-label="Send message" title="Send message">↑</button></form><p class="composer-hint">Enter to send · Shift + Enter for a new line · Logs are saved only after your confirmation</p>
   </section>
@@ -45,6 +59,6 @@
     <section class="panel" data-page-section="workout"><h2>Log workout</h2><form id="workout-form"><label>Activity<input id="workout-name" placeholder="e.g. strength training" required></label><div class="form-grid"><label>Duration (minutes)<input id="workout-duration" type="number" min="1" required></label><label>Intensity<select id="workout-intensity"><option value="light">Light</option><option value="moderate" selected>Moderate</option><option value="vigorous">Vigorous</option></select></label></div><button class="primary">Save workout</button><p id="workout-message" class="muted"></p></form></section>
   </div>
   <div class="grid lower"><section class="panel" data-page-section="food"><h2>Today's food</h2><div id="food-list" class="list"></div></section><section class="panel" data-page-section="workout"><h2>Recent workouts</h2><div id="workout-list" class="list"></div></section></div>
-<section class="panel" data-page-section="history"><div class="section-heading"><div><p class="eyebrow">YOUR RECORD, DAY AFTER DAY</p><h2>History</h2><p class="muted">Your saved food, workouts and daily logs stay here after midnight.</p></div><button id="history-refresh" type="button" class="secondary">Refresh</button></div><div id="history-list" class="list"></div><button id="history-more" type="button" class="secondary hidden">Load more</button></section></section>
+<section class="panel" data-page-section="history"><div class="section-heading"><div><p class="eyebrow">YOUR RECORD, DAY AFTER DAY</p><h2>History</h2><p class="muted">Your saved food, workouts and daily logs stay here after midnight.</p></div><button id="history-refresh" type="button" class="secondary">Refresh</button></div><div id="history-list" class="list"></div><button id="history-more" type="button" class="secondary hidden">Load more</button></section></div></section>
 </main><script src="/app.js"></script>
 </body></html>
