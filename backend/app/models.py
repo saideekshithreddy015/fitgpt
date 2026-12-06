@@ -69,3 +69,20 @@ class DailyLog(Base):
     data_json: Mapped[str] = mapped_column(Text, default="{}")
     logged_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
     user = relationship("User")
+
+
+class WorkoutSession(Base):
+    """A timed activity session recorded through Train Workout."""
+    __tablename__ = "workout_sessions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    activity: Mapped[str] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(20), default="active", index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    duration_min: Mapped[float] = mapped_column(Float, default=0)
+    distance_m: Mapped[float] = mapped_column(Float, default=0)
+    avg_pace_sec_per_km: Mapped[float | None] = mapped_column(Float, nullable=True)
+    calories_burned: Mapped[float] = mapped_column(Float, default=0)
+    intensity: Mapped[str] = mapped_column(String(20), default="moderate")
+    route_json: Mapped[str] = mapped_column(Text, default="[]")
