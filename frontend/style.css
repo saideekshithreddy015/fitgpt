@@ -33,3 +33,5 @@
 .google-button:hover{background:#f1f5f9}
 .google-g{font-size:20px;font-weight:900;color:#4285f4}
 .auth-footnote{text-align:center;color:#8b98aa;font-size:12px;margin:12px 0 0}
+
+.app-nav{position:sticky;top:8px;z-index:5;flex-wrap:wrap;padding:10px;background:#101a2b;border:1px solid #293751;border-radius:14px}.app-nav button{flex:1;min-width:105px}.app-nav button.active{background:#8ee4c2;color:#10251e;border-color:#8ee4c2}[data-page-section]{margin-bottom:16px}#history-more{width:auto}
