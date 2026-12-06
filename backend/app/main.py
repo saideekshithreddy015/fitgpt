@@ -12,7 +12,7 @@ from sqlalchemy import select
 from pathlib import Path
 from app.config import settings
 from app.database import Base, engine, get_db
-from app.models import User, FitnessProfile, FoodLog, WorkoutLog, CoachMessage, DailyLog, WorkoutSession
+from app.models import User, FitnessProfile, FoodLog, WorkoutLog, CoachMessage, DailyLog, WorkoutSession, WorkoutSet
 from app.schemas import ProfileIn, FoodIn, WorkoutIn, CoachIn
 from app.security import hash_password, create_token, current_user
 from app.calculations import calculate_energy, estimate_workout_calories
@@ -201,6 +201,18 @@ def finish_training_session(session_id: int, payload: dict, user: User = Depends
     row.avg_pace_sec_per_km = round(duration * 60 / (distance / 1000), 1) if distance >= 50 else None
     row.calories_burned = calories
     row.route_json = json.dumps(safe_route)
+    exercises = payload.get("exercises") or []
+    if not isinstance(exercises, list):
+        raise HTTPException(400, "Exercise details must be a list")
+    for item in exercises[:100]:
+        if not isinstance(item, dict):
+            continue
+        exercise = str(item.get("exercise", "")).strip()[:120]
+        sets = int(item.get("sets", 1))
+        reps = int(item.get("reps", 1))
+        weight_kg = float(item.get("weight_kg", 0) or 0)
+        if exercise and 1 <= sets <= 100 and 1 <= reps <= 1000 and 0 <= weight_kg <= 1000:
+            db.add(WorkoutSet(session_id=row.id, exercise=exercise, sets=sets, reps=reps, weight_kg=weight_kg))
     row.status = "completed"
     # Keep existing workout dashboard and history in sync through the shared workout log.
     workout = save_workout_log(db, user.id, {
@@ -221,7 +233,10 @@ def training_sessions(user: User = Depends(current_user), db: Session = Depends(
     return [{"id": r.id, "activity": r.activity, "status": r.status,
         "started_at": r.started_at, "ended_at": r.ended_at, "duration_min": r.duration_min,
         "distance_m": r.distance_m, "avg_pace_sec_per_km": r.avg_pace_sec_per_km,
-        "calories_burned": r.calories_burned} for r in rows]
+        "calories_burned": r.calories_burned,
+        "exercises": [{"exercise": x.exercise, "sets": x.sets, "reps": x.reps, "weight_kg": x.weight_kg}
+            for x in db.scalars(select(WorkoutSet).where(WorkoutSet.session_id == r.id)).all()]}
+        for r in rows]
 
 
 @app.get("/api/train/active")
