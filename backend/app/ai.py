@@ -1,4 +1,5 @@
 import json
+import re
 from app.config import settings
 
 FOODS = {
@@ -21,7 +22,7 @@ def food_nutrition_for_quantity(food_name: str, quantity_g: float):
 
 def parse_food_estimate(text: str):
     low = text.lower()
-    quantity = __import__("re").search(r"(\\d+(?:\\.\\d+)?)\\s*(?:g|grams?)\\b", low)
+    quantity = re.search(r"(\d+(?:\.\d+)?)\s*(?:g|grams?)\b", low)
     grams = float(quantity.group(1)) if quantity else 100.0
     for name in FOODS:
         if name in low:
