@@ -22,7 +22,8 @@
   <nav class="tabs app-nav" aria-label="Main navigation"><button type="button" data-page="dashboard" class="active">Overview</button><button type="button" data-page="ai">AI Companion</button><button type="button" data-page="food">Food Log</button><button type="button" data-page="workout">Workouts</button><button type="button" data-page="history">History</button></nav>
   <section class="panel ai-hub" data-page-section="ai">
     <div class="ai-heading"><div><p class="eyebrow">YOUR EVERYDAY FITNESS COMPANION</p><h2>MacroFitGPT AI</h2><p class="muted">Log naturally. Your AI understands food, training, activity and recovery.</p></div><span class="ai-orb">✦</span></div>
-    <form id="unified-ai-form"><label for="unified-message">Tell MacroFitGPT what happened today</label><textarea id="unified-message" rows="3" placeholder="I ate 250 g rice and 2 eggs… or I walked 6,000 steps… or completed 4 sets of push-ups." required></textarea><div class="ai-actions"><span class="muted">AI will prepare a log for your review before saving.</span><button class="primary ai-submit" type="submit">✦ Understand my log</button></div></form>
+    <div id="ai-conversation" class="ai-conversation" aria-live="polite"><div class="chat-bubble assistant">Hey! I'm your MacroFitGPT companion. Ask me anything about your day, or tell me what you ate or trained. We'll work it out together. ✨</div></div>
+    <form id="unified-ai-form"><label for="unified-message">Message your AI companion</label><textarea id="unified-message" rows="3" placeholder="Ask anything, or say: I ate 250 g cooked rice…" required></textarea><div class="ai-actions"><span class="muted">Chat naturally. Logs are checked before saving.</span><button class="primary ai-submit" type="submit">✦ Send message</button></div></form>
     <div id="ai-preview" class="ai-preview hidden"></div>
   </section>
   <div class="stats" id="stats" data-page-section="dashboard"></div>
