@@ -5,6 +5,8 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./fitgpt.db"
     secret_key: str = "development-only-change-me"
     access_token_expire_minutes: int = 1440
+    openai_api_key: str | None = None
+    openai_model: str = "gpt-6.2-sol"
     groq_api_key: str | None = None
     groq_model: str = "llama-3.3-70b-versatile"
     google_client_id: str | None = None
