@@ -56,6 +56,19 @@ def coach_reply(message: str, profile: dict | None = None, history: list[dict] |
         if role in ("user", "assistant") and content:
             messages.append({"role": role, "content": content})
     messages.append({"role": "user", "content": message})
+    if settings.openai_api_key:
+        try:
+            from openai import OpenAI
+            client = OpenAI(api_key=settings.openai_api_key)
+            result = client.responses.create(
+                model=settings.openai_model,
+                instructions=system,
+                input=messages[1:],
+                max_output_tokens=900
+            )
+            return result.output_text
+        except Exception:
+            pass
     if settings.groq_api_key:
         try:
             from groq import Groq
