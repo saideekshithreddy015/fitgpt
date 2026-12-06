@@ -158,24 +158,22 @@ def ai_confirm(payload: dict, user: User = Depends(current_user), db: Session = 
     allowed = {"food", "workout", "steps", "water", "sleep", "weight", "note"}
     if category not in allowed or not summary or not isinstance(data, dict):
         raise HTTPException(400, "Invalid log confirmation")
-    row = DailyLog(user_id=user.id, category=category, summary=summary, data_json=json.dumps(data))
-    db.add(row)
-    if category == "food":
-        required = ("food_name", "quantity_g", "calories", "protein_g", "carbs_g", "fat_g")
-        if all(k in data for k in required):
-            db.add(FoodLog(user_id=user.id, food_name=str(data["food_name"])[:180],
-                quantity_g=float(data["quantity_g"]), calories=float(data["calories"]),
-                protein_g=float(data["protein_g"]), carbs_g=float(data["carbs_g"]),
-                fat_g=float(data["fat_g"]), fibre_g=float(data.get("fibre_g", 0))))
-    elif category == "workout":
-        if "activity" in data and "duration_min" in data:
-            duration = float(data["duration_min"])
-            intensity = data.get("intensity", "moderate")
-            if duration > 0 and intensity in ("light", "moderate", "vigorous"):
-                calories = estimate_workout_calories(str(data["activity"]), duration, intensity, get_weight(db, user.id))
-                db.add(WorkoutLog(user_id=user.id, activity=str(data["activity"])[:120],
-                    duration_min=duration, intensity=intensity, calories_burned=calories))
-    db.commit()
+    try:
+        if category == "food":
+            required = ("food_name", "quantity_g", "calories", "protein_g", "carbs_g", "fat_g")
+            if not all(k in data for k in required):
+                raise HTTPException(400, "Food details are incomplete; please clarify the portion and nutrition")
+            save_food_log(db, user.id, data)
+        elif category == "workout":
+            if "activity" not in data or "duration_min" not in data:
+                raise HTTPException(400, "Workout activity and duration are required")
+            save_workout_log(db, user.id, data)
+        row = DailyLog(user_id=user.id, category=category, summary=summary, data_json=json.dumps(data))
+        db.add(row)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     return {"saved": True, "id": row.id, "category": category, "summary": summary}
 
 
