@@ -1,4 +1,4 @@
-from datetime import date, datetime, time
+from datetime import date, datetime
 import secrets
 import json
 from fastapi import FastAPI, Depends, HTTPException, Request
@@ -16,7 +16,8 @@ from app.models import User, FitnessProfile, FoodLog, WorkoutLog, CoachMessage, 
 from app.schemas import ProfileIn, FoodIn, WorkoutIn, CoachIn
 from app.security import hash_password, create_token, current_user
 from app.calculations import calculate_energy, estimate_workout_calories
-from app.services import daily_nutrition, workout_history, get_weight
+from app.services import daily_nutrition, workout_history, get_weight, save_food_log, save_workout_log
+from app.time_utils import india_today, india_day_utc_bounds
 from app.ai import parse_food_estimate, coach_reply
 from app.unified_ai import interpret_message
 from app.ml import train_personal_calorie_model
@@ -93,18 +94,19 @@ def estimate_food(payload: dict, user: User = Depends(current_user)):
 
 @app.post("/api/foods")
 def add_food(data: FoodIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    row = FoodLog(user_id=user.id, **data.model_dump()); db.add(row); db.commit(); db.refresh(row)
+    row = save_food_log(db, user.id, data.model_dump())
+    db.commit(); db.refresh(row)
     return {"id":row.id,"food_name":row.food_name,"quantity_g":row.quantity_g,"calories":row.calories,"protein_g":row.protein_g,"carbs_g":row.carbs_g,"fat_g":row.fat_g,"fibre_g":row.fibre_g,"logged_at":row.logged_at}
 
 @app.get("/api/foods/today")
 def foods_today(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    result = daily_nutrition(db, user.id, date.today())
+    result = daily_nutrition(db, user.id, india_today())
     return {"date":result["date"],"totals":result["totals"],"entries":[{"id":r.id,"food_name":r.food_name,"quantity_g":r.quantity_g,"calories":r.calories,"protein_g":r.protein_g,"carbs_g":r.carbs_g,"fat_g":r.fat_g,"fibre_g":r.fibre_g} for r in result["entries"]]}
 
 @app.post("/api/workouts")
 def add_workout(data: WorkoutIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    calories = estimate_workout_calories(data.activity, data.duration_min, data.intensity, get_weight(db,user.id))
-    row = WorkoutLog(user_id=user.id, calories_burned=calories, **data.model_dump()); db.add(row); db.commit(); db.refresh(row)
+    row = save_workout_log(db, user.id, data.model_dump())
+    db.commit(); db.refresh(row)
     return {"id":row.id,"activity":row.activity,"duration_min":row.duration_min,"intensity":row.intensity,"calories_burned":row.calories_burned,"logged_at":row.logged_at}
 
 @app.get("/api/workouts")
@@ -179,9 +181,11 @@ def ai_confirm(payload: dict, user: User = Depends(current_user), db: Session = 
 
 @app.get("/api/logs/today")
 def logs_today(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    start, end = india_day_utc_bounds(india_today())
     rows = db.scalars(select(DailyLog).where(
         DailyLog.user_id == user.id,
-        DailyLog.logged_at >= datetime.combine(date.today(), time.min)
+        DailyLog.logged_at >= start,
+        DailyLog.logged_at < end
     ).order_by(DailyLog.logged_at.desc())).all()
     return [{"id": r.id, "category": r.category, "summary": r.summary,
              "data": json.loads(r.data_json or "{}"), "logged_at": r.logged_at}
