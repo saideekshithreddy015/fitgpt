@@ -146,3 +146,19 @@ input:focus,select:focus,textarea:focus{border-color:#777!important;box-shadow:n
 .auth-grid .hero p:not(.eyebrow){color:#aaa!important}
 .auth-grid .panel{background:#141414!important;border-color:#292929!important}
 @media(max-width:760px){.sidebar-project-label,.sidebar-projects{display:none!important}}
+
+
+/* Train Workout — same quiet monochrome design system */
+.train-panel{max-width:960px;margin:0 auto}
+.train-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.train-live{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:22px 0}
+.train-live>div{padding:18px;background:#111;border:1px solid #2b2b2b;border-radius:10px;display:flex;flex-direction:column;gap:8px}
+.train-live small{font-size:10px;color:#888;letter-spacing:.8px}
+.train-live strong{font-size:clamp(19px,3vw,27px);font-weight:600;color:#eee;font-variant-numeric:tabular-nums}
+.train-actions{display:flex;gap:10px;margin:14px 0 26px}
+.train-actions button{width:auto;min-width:150px}
+.train-strength{padding-top:18px;border-top:1px solid #292929}
+.train-strength h3{font-size:16px}
+.train-panel .section-heading{margin-top:24px}
+.train-panel button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:640px){.train-controls,.train-live{grid-template-columns:1fr}.train-actions{flex-direction:column}.train-actions button{width:100%}}
