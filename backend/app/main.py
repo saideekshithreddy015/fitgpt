@@ -1,6 +1,10 @@
 from datetime import date, datetime, time
+import secrets
 import json
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse
+from starlette.middleware.sessions import SessionMiddleware
+from authlib.integrations.starlette_client import OAuth
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
@@ -19,6 +23,12 @@ from app.ml import train_personal_calorie_model
 
 Base.metadata.create_all(bind=engine)
 app = FastAPI(title=settings.app_name, version="1.0.0", description="Fitness and nutrition tracking API")
+app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, same_site="lax", https_only=True)
+oauth = OAuth()
+if settings.google_client_id and settings.google_client_secret:
+    oauth.register(name="google", client_id=settings.google_client_id, client_secret=settings.google_client_secret,
+        server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+        client_kwargs={"scope": "openid email profile"})
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
 
 @app.get("/api/health")
@@ -39,6 +49,37 @@ def login(data: LoginIn, db: Session = Depends(get_db)):
     if not user or not verify_password(data.password, user.password_hash):
         raise HTTPException(401, "Incorrect email or password")
     return {"access_token": create_token(user.id), "token_type": "bearer", "user": {"id": user.id, "name": user.name, "email": user.email}}
+
+
+@app.get("/api/auth/google")
+async def google_login(request: Request):
+    if not settings.google_client_id or not settings.google_client_secret:
+        raise HTTPException(503, "Google sign-in is not configured yet")
+    redirect_uri = settings.oauth_redirect_url or str(request.url_for("google_callback"))
+    return await oauth.google.authorize_redirect(request, redirect_uri)
+
+
+@app.get("/api/auth/google/callback", name="google_callback")
+async def google_callback(request: Request, db: Session = Depends(get_db)):
+    if not settings.google_client_id or not settings.google_client_secret:
+        raise HTTPException(503, "Google sign-in is not configured")
+    try:
+        token = await oauth.google.authorize_access_token(request)
+        info = token.get("userinfo") or await oauth.google.parse_id_token(request, token)
+    except Exception:
+        raise HTTPException(401, "Google sign-in could not be verified. Please try again.")
+    email = str(info.get("email", "")).lower().strip()
+    if not email or not info.get("email_verified"):
+        raise HTTPException(403, "Google must provide a verified email address")
+    user = db.scalar(select(User).where(User.email == email))
+    if not user:
+        name = str(info.get("name") or email.split("@")[0])[:100]
+        user = User(name=name, email=email, password_hash=hash_password(secrets.token_urlsafe(48)))
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    access_token = create_token(user.id)
+    return RedirectResponse(url=f"/#access_token={access_token}", status_code=303)
 
 @app.get("/api/users/me")
 def me(user: User = Depends(current_user)):
