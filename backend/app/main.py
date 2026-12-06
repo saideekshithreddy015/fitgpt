@@ -12,7 +12,7 @@ from sqlalchemy import select
 from pathlib import Path
 from app.config import settings
 from app.database import Base, engine, get_db
-from app.models import User, FitnessProfile, FoodLog, WorkoutLog, CoachMessage, DailyLog
+from app.models import User, FitnessProfile, FoodLog, WorkoutLog, CoachMessage, DailyLog, WorkoutSession
 from app.schemas import ProfileIn, FoodIn, WorkoutIn, CoachIn
 from app.security import hash_password, create_token, current_user
 from app.calculations import calculate_energy, estimate_workout_calories
@@ -147,9 +147,96 @@ def coach(data: CoachIn, user: User = Depends(current_user), db: Session = Depen
     db.commit()
     return {"reply":reply}
 
+
+
+@app.post("/api/train/start")
+def start_training_session(payload: dict, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Start a timed workout session; only one active session per user is allowed."""
+    activity = str(payload.get("activity", "Walking")).strip()[:120] or "Walking"
+    active = db.scalar(select(WorkoutSession).where(
+        WorkoutSession.user_id == user.id, WorkoutSession.status == "active"
+    ).order_by(WorkoutSession.started_at.desc()))
+    if active:
+        raise HTTPException(409, "You already have an active workout. End it before starting another.")
+    row = WorkoutSession(user_id=user.id, activity=activity, intensity=str(payload.get("intensity", "moderate")))
+    db.add(row); db.commit(); db.refresh(row)
+    return {"id": row.id, "activity": row.activity, "status": row.status, "started_at": row.started_at}
+
+
+@app.post("/api/train/{session_id}/finish")
+def finish_training_session(session_id: int, payload: dict, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Finish a timed session, calculate distance/pace/calories, and sync it to workouts."""
+    row = db.scalar(select(WorkoutSession).where(
+        WorkoutSession.id == session_id, WorkoutSession.user_id == user.id
+    ))
+    if not row:
+        raise HTTPException(404, "Workout session not found")
+    if row.status != "active":
+        raise HTTPException(409, "This workout has already been finished")
+    now = datetime.utcnow()
+    duration = max(0.1, (now - row.started_at).total_seconds() / 60)
+    route = payload.get("route") or []
+    if not isinstance(route, list):
+        raise HTTPException(400, "Route data must be a list")
+    safe_route = []
+    for point in route[:5000]:
+        if isinstance(point, dict) and isinstance(point.get("lat"), (int, float)) and isinstance(point.get("lng"), (int, float)):
+            lat, lng = float(point["lat"]), float(point["lng"])
+            if -90 <= lat <= 90 and -180 <= lng <= 180:
+                safe_route.append({"lat": lat, "lng": lng, "at": str(point.get("at", ""))[:40]})
+    from math import radians, sin, cos, asin, sqrt
+    distance = 0.0
+    for first, second in zip(safe_route, safe_route[1:]):
+        dlat = radians(second["lat"] - first["lat"])
+        dlng = radians(second["lng"] - first["lng"])
+        a = sin(dlat / 2) ** 2 + cos(radians(first["lat"])) * cos(radians(second["lat"])) * sin(dlng / 2) ** 2
+        distance += 6371000 * 2 * asin(sqrt(a))
+    profile = db.scalar(select(FitnessProfile).where(FitnessProfile.user_id == user.id))
+    weight = profile.weight_kg if profile else 70.0
+    intensity = row.intensity if row.intensity in ("light", "moderate", "vigorous") else "moderate"
+    calories = estimate_workout_calories(row.activity, duration, intensity, weight)
+    row.ended_at = now
+    row.duration_min = round(duration, 2)
+    row.distance_m = round(distance, 1)
+    row.avg_pace_sec_per_km = round(duration * 60 / (distance / 1000), 1) if distance >= 50 else None
+    row.calories_burned = calories
+    row.route_json = json.dumps(safe_route)
+    row.status = "completed"
+    # Keep existing workout dashboard and history in sync through the shared workout log.
+    workout = save_workout_log(db, user.id, {
+        "activity": row.activity, "duration_min": row.duration_min, "intensity": intensity
+    })
+    db.commit(); db.refresh(row)
+    return {"id": row.id, "activity": row.activity, "status": row.status,
+        "started_at": row.started_at, "ended_at": row.ended_at, "duration_min": row.duration_min,
+        "distance_m": row.distance_m, "avg_pace_sec_per_km": row.avg_pace_sec_per_km,
+        "calories_burned": row.calories_burned, "route": safe_route, "workout_log_id": workout.id}
+
+
+@app.get("/api/train/sessions")
+def training_sessions(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(select(WorkoutSession).where(
+        WorkoutSession.user_id == user.id
+    ).order_by(WorkoutSession.started_at.desc()).limit(100)).all()
+    return [{"id": r.id, "activity": r.activity, "status": r.status,
+        "started_at": r.started_at, "ended_at": r.ended_at, "duration_min": r.duration_min,
+        "distance_m": r.distance_m, "avg_pace_sec_per_km": r.avg_pace_sec_per_km,
+        "calories_burned": r.calories_burned} for r in rows]
+
+
+@app.get("/api/train/active")
+def active_training_session(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    row = db.scalar(select(WorkoutSession).where(
+        WorkoutSession.user_id == user.id, WorkoutSession.status == "active"
+    ).order_by(WorkoutSession.started_at.desc()))
+    if not row:
+        return None
+    return {"id": row.id, "activity": row.activity, "started_at": row.started_at, "status": row.status}
+
+
 @app.get("/api/dashboard")
 def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    nutrition = daily_nutrition(db,user.id,date.today())
+    nutrition = daily_nutrition(db,user.id,india_today())
     p = db.scalar(select(FitnessProfile).where(FitnessProfile.user_id == user.id))
     targets = calculate_energy(p.age,p.sex,p.height_cm,p.weight_kg,p.activity_level,p.goal) if p else None
     recent = workout_history(db,user.id)[:5]
