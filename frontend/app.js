@@ -171,7 +171,10 @@ function renderTrainExercises(){
  document.querySelectorAll("[data-remove-exercise]").forEach(b=>b.onclick=()=>{trainExercises.splice(Number(b.dataset.removeExercise),1);renderTrainExercises();});
 }
 async function loadTrainSessions(){
- try{const rows=await api("/api/train/sessions");$("train-session-list").innerHTML=rows.length?rows.map(x=>"<div class='list-item'><span><b>"+escapeHtml(x.activity)+"</b><br><small>"+(x.duration_min?x.duration_min.toFixed(1)+" min":"In progress")+(x.distance_m?" · "+(x.distance_m/1000).toFixed(2)+" km":"")+(x.exercises&&x.exercises.length?" · "+x.exercises.length+" exercises":"")+"</small></span><b>"+(x.calories_burned?Math.round(x.calories_burned)+" kcal":x.status)+"</b></div>").join(""):"<p class='muted'>Your completed sessions will appear here.</p>";}catch(e){$("train-session-list").textContent=e.message;}
+ try{
+  const active=await api("/api/train/active");
+  if(active&&!activeTrainSession){activeTrainSession=active;trainRoute=[];$("train-start").disabled=true;$("train-end").disabled=false;$("train-activity").disabled=true;$("train-activity").value=active.activity;startTrainGps();updateTrainTimer();trainTimerId=setInterval(updateTrainTimer,1000);$("train-message").textContent="Active workout restored. End it when you're finished.";}
+  const rows=await api("/api/train/sessions");$("train-session-list").innerHTML=rows.length?rows.map(x=>"<div class='list-item'><span><b>"+escapeHtml(x.activity)+"</b><br><small>"+(x.duration_min?x.duration_min.toFixed(1)+" min":"In progress")+(x.distance_m?" · "+(x.distance_m/1000).toFixed(2)+" km":"")+(x.exercises&&x.exercises.length?" · "+x.exercises.length+" exercises":"")+"</small></span><b>"+(x.calories_burned?Math.round(x.calories_burned)+" kcal":x.status)+"</b></div>").join(""):"<p class='muted'>Your completed sessions will appear here.</p>";}catch(e){$("train-session-list").textContent=e.message;}
 }
 function startTrainGps(){
  const activity=$("train-activity").value.toLowerCase();
