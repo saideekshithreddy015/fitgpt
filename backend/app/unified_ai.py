@@ -1,7 +1,7 @@
 import json
 import re
 from app.config import settings
-from app.ai import parse_food_estimate
+from app.ai import parse_food_estimate, food_nutrition_for_quantity
 
 SYSTEM_PROMPT = """You are MacroFit, an integrated fitness logging assistant.
 Interpret one user message as a possible food, workout, steps, water, sleep, body-weight,
@@ -44,6 +44,28 @@ def interpret_message(message: str, context: dict | None = None) -> dict:
             result.setdefault("data", {})
             result.setdefault("questions", [])
             result.setdefault("needs_confirmation", True)
+            if result.get("category") == "food":
+                data = result.get("data") or {}
+                food_name = str(data.get("food_name", "")).lower().strip()
+                quantity = data.get("quantity_g")
+                try:
+                    quantity = float(quantity)
+                except (TypeError, ValueError):
+                    quantity = 0
+                calculated = food_nutrition_for_quantity(food_name, quantity) if quantity > 0 else None
+                if calculated:
+                    data.update(calculated)
+                    data["estimated"] = True
+                    result["data"] = data
+                    result["summary"] = "Reference-based estimate: " + str(quantity) + " g " + food_name + ". Review before saving."
+                else:
+                    for key in ("calories", "protein_g", "carbs_g", "fat_g", "fibre_g"):
+                        data.pop(key, None)
+                    result["data"] = data
+                    result["questions"] = list(result.get("questions") or []) + [
+                        "I need a supported food reference and portion in grams before I can calculate nutrition accurately."
+                    ]
+                    result["needs_confirmation"] = True
             return result
         except Exception:
             pass
@@ -72,10 +94,8 @@ def interpret_message(message: str, context: dict | None = None) -> dict:
     if any(word in low for word in ("ate", "had", "meal", "food", "rice", "egg", "banana", "chicken", "paneer")):
         estimate = parse_food_estimate(text)
         if "calories" in estimate:
-            quantity = re.search(r"(\d+(?:\.\d+)?)\s*g", low)
-            grams = float(quantity.group(1)) if quantity else float(estimate.get("quantity_g", 100))
-            factor = grams / 100
-            return {"category": "food", "summary": f"Estimated {grams:g} g {estimate['food_name']}; review the estimate before saving.", "data": {"food_name": estimate["food_name"], "quantity_g": grams, "calories": round(estimate["calories"] * factor, 1), "protein_g": round(estimate["protein_g"] * factor, 1), "carbs_g": round(estimate["carbs_g"] * factor, 1), "fat_g": round(estimate["fat_g"] * factor, 1), "fibre_g": round(estimate["fibre_g"] * factor, 1), "estimated": True}, "questions": [], "needs_confirmation": True}
+            grams = float(estimate.get("quantity_g", 100))
+            return {"category": "food", "summary": f"Estimated {grams:g} g {estimate['food_name']}; review the estimate before saving.", "data": {"food_name": estimate["food_name"], "quantity_g": grams, "calories": estimate["calories"], "protein_g": estimate["protein_g"], "carbs_g": estimate["carbs_g"], "fat_g": estimate["fat_g"], "fibre_g": estimate["fibre_g"], "estimated": True}, "questions": [], "needs_confirmation": True}
 
     if "sleep" in low:
         match = re.search(r"(\d+(?:\.\d+)?)\s*(hours?|hrs?)", low)
