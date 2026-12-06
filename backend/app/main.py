@@ -119,8 +119,22 @@ def train_model(user: User = Depends(current_user), db: Session = Depends(get_db
 
 @app.post("/api/coach")
 def coach(data: CoachIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    reply = coach_reply(data.message)
-    db.add_all([CoachMessage(user_id=user.id,role="user",content=data.message),CoachMessage(user_id=user.id,role="assistant",content=reply)])
+    if not data.message.strip() or len(data.message) > 4000:
+        raise HTTPException(400, "Enter a message up to 4,000 characters")
+    profile_row = db.scalar(select(FitnessProfile).where(FitnessProfile.user_id == user.id))
+    profile = ({"age":profile_row.age,"sex":profile_row.sex,"height_cm":profile_row.height_cm,
+        "weight_kg":profile_row.weight_kg,"activity_level":profile_row.activity_level,"goal":profile_row.goal}
+        if profile_row else {})
+    today = daily_nutrition(db, user.id, india_today())
+    history_rows = db.scalars(select(CoachMessage).where(CoachMessage.user_id == user.id)
+        .order_by(CoachMessage.created_at.desc()).limit(12)).all()
+    history = [{"role":r.role,"content":r.content} for r in reversed(history_rows)]
+    context = {"date_ist":india_today().isoformat(),"nutrition_totals":today["totals"],
+        "recent_workouts":[{"activity":w.activity,"duration_min":w.duration_min,
+        "calories_burned":w.calories_burned} for w in workout_history(db,user.id)[:5]]}
+    reply = coach_reply(data.message, profile=profile, history=history, context=context)
+    db.add_all([CoachMessage(user_id=user.id,role="user",content=data.message),
+        CoachMessage(user_id=user.id,role="assistant",content=reply)])
     db.commit()
     return {"reply":reply}
 
@@ -142,11 +156,12 @@ def ai_interpret(payload: dict, user: User = Depends(current_user), db: Session 
     recent = db.scalars(select(DailyLog).where(DailyLog.user_id == user.id).order_by(DailyLog.logged_at.desc()).limit(8)).all()
     context = {"recent_logs": [{"category": r.category, "summary": r.summary} for r in recent]}
     result = interpret_message(message, context)
-    db.add_all([
-        CoachMessage(user_id=user.id, role="user", content=message),
-        CoachMessage(user_id=user.id, role="assistant", content=result.get("summary", "I reviewed your update."))
-    ])
-    db.commit()
+    if result.get("category") not in ("note", "unknown"):
+        db.add_all([
+            CoachMessage(user_id=user.id, role="user", content=message),
+            CoachMessage(user_id=user.id, role="assistant", content=result.get("summary", "I reviewed your update."))
+        ])
+        db.commit()
     return result
 
 
