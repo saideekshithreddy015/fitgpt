@@ -19,32 +19,38 @@
 </section>
 <section id="app-view" class="hidden">
   <aside class="app-sidebar" aria-label="Main navigation">
-    <div class="sidebar-brand"><span class="brand-mark">M</span><span>MacroFitGPT</span></div>
+    <div class="sidebar-brand"><span class="brand-mark">MF</span><span>MacroFitGPT</span></div>
     <button class="sidebar-new-chat" type="button" data-page="ai"><span class="nav-symbol">＋</span> New chat</button>
-    <div class="sidebar-label">Workspace</div>
+    <div class="sidebar-label">YOUR WORKSPACE</div>
     <nav class="sidebar-nav">
-      <button type="button" data-page="dashboard"><span class="nav-symbol">◫</span> Overview</button>
-      <button type="button" data-page="ai" class="active"><span class="nav-symbol">◌</span> AI Companion</button>
-      <button type="button" data-page="food"><span class="nav-symbol">◧</span> Food log</button>
-      <button type="button" data-page="workout"><span class="nav-symbol">⌁</span> Workouts</button>
-      <button type="button" data-page="history"><span class="nav-symbol">◷</span> History</button>
+      <button type="button" data-page="dashboard"><span class="nav-symbol">▦</span> Overview</button>
+      <button type="button" data-page="ai" class="active"><span class="nav-symbol">▤</span> AI Companion</button>
+      <button type="button" data-page="food"><span class="nav-symbol">◫</span> Nutrition</button>
+      <button type="button" data-page="workout"><span class="nav-symbol">⌁</span> Training</button>
+      <button type="button" data-page="history"><span class="nav-symbol">◷</span> Progress & history</button>
+    </nav>
+    <div class="sidebar-label sidebar-project-label">PROJECTS</div>
+    <nav class="sidebar-nav sidebar-projects">
+      <button type="button" data-page="dashboard"><span class="nav-symbol">▣</span> Daily overview</button>
+      <button type="button" data-page="food"><span class="nav-symbol">▣</span> Nutrition tracker</button>
+      <button type="button" data-page="workout"><span class="nav-symbol">▣</span> Workout tracker</button>
     </nav>
     <div class="sidebar-spacer"></div>
-    <div class="sidebar-footer"><span class="profile-dot">M</span><span>My account</span><button id="logout" class="sidebar-logout" type="button">⋯</button></div>
+    <div class="sidebar-footer"><span class="profile-dot">MF</span><span>My account</span><button id="logout" class="sidebar-logout" type="button">⋯</button></div>
   </aside>
   <div class="app-content">  <div class="welcome" data-page-section="dashboard"><div><p class="eyebrow">YOUR DAILY OVERVIEW</p><h1>Welcome back, <span id="welcome-name">athlete</span></h1><p>Small consistent actions add up.</p></div><div class="date-chip" id="today"></div></div>
   
   <section class="panel ai-hub" data-page-section="ai">
     <div class="ai-heading"><div><h2>MacroFitGPT</h2></div></div>
-    <div id="ai-conversation" class="ai-conversation" aria-live="polite"><div class="chat-bubble assistant">Hey! I’m your MacroFitGPT companion. Ask me anything, or just tell me what you ate, drank, trained or did today. I’ll understand it naturally. ✨</div><div id="ai-preview" class="ai-preview hidden"></div></div>
+    <div id="ai-conversation" class="ai-conversation" aria-live="polite"><div class="chat-bubble assistant">Hey! I’m MacroFitGPT. Ask me anything, or tell me what you ate, drank, trained or did today. I’ll understand naturally.</div><div id="ai-preview" class="ai-preview hidden"></div></div>
     <form id="unified-ai-form" class="chat-composer"><textarea id="unified-message" rows="1" placeholder="Message MacroFitGPT…" aria-label="Message MacroFitGPT" required></textarea><button class="send-button" type="submit" aria-label="Send message" title="Send message">↑</button></form><p class="composer-hint">Enter to send · Shift + Enter for a new line · Logs are saved only after your confirmation</p>
   </section>
   <div class="stats" id="stats" data-page-section="dashboard"></div>
   <section class="panel quick-panel" data-page-section="dashboard"><div class="section-heading"><div><p class="eyebrow">QUICK TRACKING</p><h2>Daily essentials</h2></div><span class="muted">Manual entry</span></div>
     <div class="quick-grid">
-      <form id="water-form" class="quick-card"><b>💧 Water</b><label>Amount (ml)<input id="water-amount" type="number" min="1" placeholder="300" required></label><button class="secondary">Log water</button></form>
-      <form id="steps-form" class="quick-card"><b>👟 Steps</b><label>Today's steps<input id="steps-count" type="number" min="1" placeholder="6000" required></label><button class="secondary">Log steps</button></form>
-      <form id="sleep-form" class="quick-card"><b>🌙 Sleep</b><label>Hours slept<input id="sleep-hours" type="number" min=".1" max="24" step=".1" placeholder="7.5" required></label><button class="secondary">Log sleep</button></form>
+      <form id="water-form" class="quick-card"><b>Water</b><label>Amount (ml)<input id="water-amount" type="number" min="1" placeholder="300" required></label><button class="secondary">Log water</button></form>
+      <form id="steps-form" class="quick-card"><b>Steps</b><label>Today's steps<input id="steps-count" type="number" min="1" placeholder="6000" required></label><button class="secondary">Log steps</button></form>
+      <form id="sleep-form" class="quick-card"><b>Sleep</b><label>Hours slept<input id="sleep-hours" type="number" min=".1" max="24" step=".1" placeholder="7.5" required></label><button class="secondary">Log sleep</button></form>
     </div><p id="quick-message" class="muted"></p>
   </section>
   <section class="panel activity-panel" data-page-section="dashboard"><div class="section-heading"><div><p class="eyebrow">YOUR ACTIVITY</p><h2>Today's logbook</h2></div></div><div id="daily-log-list" class="list"></div></section>
