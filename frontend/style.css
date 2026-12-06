@@ -35,3 +35,8 @@
 .auth-footnote{text-align:center;color:#8b98aa;font-size:12px;margin:12px 0 0}
 
 .app-nav{position:sticky;top:8px;z-index:5;flex-wrap:wrap;padding:10px;background:#101a2b;border:1px solid #293751;border-radius:14px}.app-nav button{flex:1;min-width:105px}.app-nav button.active{background:#8ee4c2;color:#10251e;border-color:#8ee4c2}[data-page-section]{margin-bottom:16px}#history-more{width:auto}
+
+.ai-conversation{display:flex;flex-direction:column;gap:12px;max-height:440px;overflow-y:auto;padding:16px;margin:14px 0;background:#0c1422;border:1px solid #27364d;border-radius:16px}
+.chat-bubble{max-width:min(88%,680px);padding:12px 15px;border-radius:16px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-bubble.assistant{align-self:flex-start;background:#1b2940;color:#eef4ff;border-bottom-left-radius:5px}
+.chat-bubble.user{align-self:flex-end;background:#8ee4c2;color:#10251e;border-bottom-right-radius:5px}
