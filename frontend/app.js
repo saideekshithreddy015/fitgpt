@@ -1,5 +1,8 @@
 const $ = (id) => document.getElementById(id);
-let token = localStorage.getItem("fitgpt_token");
+const oauthHash = new URLSearchParams(window.location.hash.slice(1));
+const oauthToken = oauthHash.get("access_token");
+if (oauthToken) { localStorage.setItem("fitgpt_token", oauthToken); history.replaceState(null, "", window.location.pathname + window.location.search); }
+let token = oauthToken || localStorage.getItem("fitgpt_token");
 let mode = "login";
 let pendingAiLog = null;
 const api = async (path, options={}) => {
@@ -13,6 +16,7 @@ const api = async (path, options={}) => {
 function showApp(on){$("auth-view").classList.toggle("hidden",on);$("app-view").classList.toggle("hidden",!on);$("logout").classList.toggle("hidden",!on);}
 function setMode(next){mode=next;$("login-tab").classList.toggle("active",mode==="login");$("register-tab").classList.toggle("active",mode==="register");$("name-wrap").classList.toggle("hidden",mode!=="register");$("auth-submit").textContent=mode==="login"?"Login":"Create account";$("auth-error").textContent="";}
 $("login-tab").onclick=()=>setMode("login");$("register-tab").onclick=()=>setMode("register");
+$("google-login").onclick=()=>{window.location.assign("/api/auth/google");};
 $("auth-form").onsubmit=async e=>{e.preventDefault();try{const payload={email:$("email").value,password:$("password").value};if(mode==="register")payload.name=$("name").value;const data=await api(mode==="login"?"/api/auth/login":"/api/auth/register",{method:"POST",body:JSON.stringify(payload)});token=data.access_token;localStorage.setItem("fitgpt_token",token);await loadDashboard();}catch(err){$("auth-error").textContent=err.message;}};
 $("logout").onclick=()=>{token=null;localStorage.removeItem("fitgpt_token");showApp(false);};
 async function loadDashboard(){const [me,profile,foods,workouts,dash]=await Promise.all([api("/api/users/me"),api("/api/profile"),api("/api/foods/today"),api("/api/workouts"),api("/api/dashboard")]);showApp(true);$("welcome-name").textContent=me.name;$("today").textContent=new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});const t=dash.targets||{};const n=foods.totals||{};$("stats").innerHTML=[["Calories",`${n.calories||0} kcal`,t.calorie_target?`Target ${t.calorie_target}`:"Add profile"],["Protein",`${n.protein_g||0} g`,t.protein_target_g?`Target ${t.protein_target_g} g`:"Add profile"],["BMI",t.bmi??"—","Estimate"],["BMR",t.bmr?`${t.bmr} kcal`:"—","Daily resting estimate"]].map(x=>`<div class="stat"><small>${x[0]}</small><strong>${x[1]}</strong><small>${x[2]}</small></div>`).join("");$("food-list").innerHTML=foods.entries.length?foods.entries.map(f=>`<div class="list-item"><span>${f.food_name} · ${f.quantity_g} g</span><b>${f.calories} kcal</b></div>`).join(""):"<p class='muted'>No food logged today yet.</p>";$("workout-list").innerHTML=workouts.length?workouts.slice(0,8).map(w=>`<div class="list-item"><span>${w.activity} · ${w.duration_min} min</span><b>${w.calories_burned} kcal</b></div>`).join(""):"<p class='muted'>No workouts logged yet.</p>";if(profile.profile){const p=profile.profile;$("age").value=p.age;$("sex").value=p.sex;$("height").value=p.height_cm;$("weight").value=p.weight_kg;$("activity").value=p.activity_level;$("goal").value=p.goal;}await refreshDailyLogs();}
