@@ -189,6 +189,35 @@ def logs_today(user: User = Depends(current_user), db: Session = Depends(get_db)
              "data": json.loads(r.data_json or "{}"), "logged_at": r.logged_at}
             for r in rows]
 
+@app.get("/api/history")
+def history(day: date | None = None, limit: int = 200, offset: int = 0,
+            user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Persistent, paginated history; optionally filter by an India calendar day."""
+    limit = max(1, min(limit, 500))
+    offset = max(0, offset)
+    foods_q = select(FoodLog).where(FoodLog.user_id == user.id)
+    workouts_q = select(WorkoutLog).where(WorkoutLog.user_id == user.id)
+    logs_q = select(DailyLog).where(DailyLog.user_id == user.id,
+        DailyLog.category.notin_(("food", "workout")))
+    if day:
+        start, end = india_day_utc_bounds(day)
+        foods_q = foods_q.where(FoodLog.logged_at >= start, FoodLog.logged_at < end)
+        workouts_q = workouts_q.where(WorkoutLog.logged_at >= start, WorkoutLog.logged_at < end)
+        logs_q = logs_q.where(DailyLog.logged_at >= start, DailyLog.logged_at < end)
+    items = []
+    for r in db.scalars(foods_q.order_by(FoodLog.logged_at.desc()).limit(limit + offset)).all():
+        items.append({"type":"food","id":r.id,"summary":r.food_name + " · " + str(r.quantity_g) + " g",
+            "logged_at":r.logged_at.isoformat(),"data":{"calories":r.calories,"protein_g":r.protein_g,
+            "carbs_g":r.carbs_g,"fat_g":r.fat_g,"fibre_g":r.fibre_g}})
+    for r in db.scalars(workouts_q.order_by(WorkoutLog.logged_at.desc()).limit(limit + offset)).all():
+        items.append({"type":"workout","id":r.id,"summary":r.activity + " · " + str(r.duration_min) + " min",
+            "logged_at":r.logged_at.isoformat(),"data":{"intensity":r.intensity,"calories_burned":r.calories_burned}})
+    for r in db.scalars(logs_q.order_by(DailyLog.logged_at.desc()).limit(limit + offset)).all():
+        items.append({"type":r.category,"id":r.id,"summary":r.summary,
+            "logged_at":r.logged_at.isoformat(),"data":json.loads(r.data_json or "{}")})
+    items.sort(key=lambda item: item["logged_at"], reverse=True)
+    return {"items":items[offset:offset+limit],"limit":limit,"offset":offset,
+        "has_more":len(items)>offset+limit}
 
 if FRONTEND.exists():
     app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")
