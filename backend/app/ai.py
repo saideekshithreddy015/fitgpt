@@ -34,7 +34,7 @@ def parse_food_estimate(text: str):
 
 def coach_reply(message: str, profile: dict | None = None, history: list[dict] | None = None,
                 context: dict | None = None):
-    """Conversational companion response with recent chat and user-approved app context."""
+    """Generate a natural conversational reply using Groq as the primary provider."""
     system = (
         "You are MacroFitGPT, a warm, thoughtful, highly capable conversational fitness and nutrition "
         "companion. Speak naturally like a helpful ChatGPT-style assistant: understand context, answer "
@@ -56,19 +56,8 @@ def coach_reply(message: str, profile: dict | None = None, history: list[dict] |
         if role in ("user", "assistant") and content:
             messages.append({"role": role, "content": content})
     messages.append({"role": "user", "content": message})
-    if settings.openai_api_key:
-        try:
-            from openai import OpenAI
-            client = OpenAI(api_key=settings.openai_api_key)
-            result = client.responses.create(
-                model=settings.openai_model,
-                instructions=system,
-                input=messages[1:],
-                max_output_tokens=900
-            )
-            return result.output_text
-        except Exception:
-            pass
+
+    # Groq is the primary provider. Do not silently prefer an optional OpenAI key.
     if settings.groq_api_key:
         try:
             from groq import Groq
@@ -79,26 +68,13 @@ def coach_reply(message: str, profile: dict | None = None, history: list[dict] |
                 temperature=0.55,
                 max_tokens=900
             )
-            return result.choices[0].message.content
+            answer = result.choices[0].message.content
+            if answer:
+                return answer
         except Exception:
             pass
-    return ("I'm here to help with your food, training, recovery and everyday questions. "
-            "The AI service is temporarily unavailable, so I couldn't generate a full response just now. "
-            "Please try again in a moment.")    # Groq is the primary conversational engine for MacroFitGPT.
-    if settings.groq_api_key:
-        try:
-            from groq import Groq
-            client = Groq(api_key=settings.groq_api_key)
-            result = client.chat.completions.create(
-                model=settings.groq_model,
-                messages=messages,
-                temperature=0.55,
-                max_tokens=900
-            )
-            return result.choices[0].message.content
-        except Exception:
-            pass
-    # Optional OpenAI fallback is retained, but is never required when Groq is configured.
+
+    # Optional OpenAI fallback only if Groq is unavailable and OpenAI is configured.
     if settings.openai_api_key:
         try:
             from openai import OpenAI
@@ -109,9 +85,12 @@ def coach_reply(message: str, profile: dict | None = None, history: list[dict] |
                 input=messages[1:],
                 max_output_tokens=900
             )
-            return result.output_text
+            if result.output_text:
+                return result.output_text
         except Exception:
             pass
-    return ("I'm here to help with your food, training, recovery and everyday questions. "
-            "The AI service is temporarily unavailable, so I couldn't generate a full response just now. "
-            "Please try again in a moment.")
+
+    return (
+        "I'm ready to chat, but the AI provider isn't configured or couldn't be reached. "
+        "Please check the Groq API key in the app's server environment and try again."
+    )
