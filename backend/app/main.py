@@ -8,11 +8,11 @@ from authlib.integrations.starlette_client import OAuth
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
-from sqlalchemy import select
+from sqlalchemy import select, inspect, text
 from pathlib import Path
 from app.config import settings
 from app.database import Base, engine, get_db
-from app.models import User, FitnessProfile, FoodLog, WorkoutLog, CoachMessage, DailyLog, WorkoutSession, WorkoutSet
+from app.models import User, FitnessProfile, FoodLog, WorkoutLog, CoachMessage, ChatConversation, DailyLog, WorkoutSession, WorkoutSet
 from app.schemas import ProfileIn, FoodIn, WorkoutIn, CoachIn
 from app.security import hash_password, create_token, current_user
 from app.calculations import calculate_energy, estimate_workout_calories
@@ -23,6 +23,22 @@ from app.unified_ai import interpret_message
 from app.ml import train_personal_calorie_model
 
 Base.metadata.create_all(bind=engine)
+# Additive migration: keep old chat messages in a preserved legacy conversation.
+if "conversation_id" not in {column["name"] for column in inspect(engine).get_columns("coach_messages")}:
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE coach_messages ADD COLUMN conversation_id INTEGER"))
+with Session(engine) as migration_db:
+    legacy_users = migration_db.scalars(select(CoachMessage.user_id).where(
+        CoachMessage.conversation_id.is_(None)).distinct()).all()
+    for legacy_user_id in legacy_users:
+        legacy = ChatConversation(user_id=legacy_user_id, title="Previous conversation")
+        migration_db.add(legacy)
+        migration_db.flush()
+        migration_db.query(CoachMessage).filter(
+            CoachMessage.user_id == legacy_user_id,
+            CoachMessage.conversation_id.is_(None)
+        ).update({CoachMessage.conversation_id: legacy.id}, synchronize_session=False)
+    migration_db.commit()
 app = FastAPI(title=settings.app_name, version="1.0.0", description="Fitness and nutrition tracking API")
 app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, same_site="lax", https_only=True)
 oauth = OAuth()
@@ -117,17 +133,36 @@ def workouts(user: User = Depends(current_user), db: Session = Depends(get_db)):
 def train_model(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return train_personal_calorie_model(db,user.id)
 
+@app.get("/api/conversations")
+def list_conversations(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(select(ChatConversation).where(ChatConversation.user_id == user.id)
+        .order_by(ChatConversation.updated_at.desc()).limit(100)).all()
+    return [{"id": row.id, "title": row.title, "updated_at": row.updated_at} for row in rows]
+
+
+@app.post("/api/conversations")
+def create_conversation(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    row = ChatConversation(user_id=user.id, title="New chat")
+    db.add(row); db.commit(); db.refresh(row)
+    return {"id": row.id, "title": row.title, "updated_at": row.updated_at}
+
+
 @app.get("/api/coach/history")
-def coach_history(limit: int = 50, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def coach_history(conversation_id: int, limit: int = 50, user: User = Depends(current_user), db: Session = Depends(get_db)):
     limit = max(1, min(limit, 100))
-    rows = db.scalars(select(CoachMessage).where(CoachMessage.user_id == user.id)
+    conversation = db.scalar(select(ChatConversation).where(
+        ChatConversation.id == conversation_id, ChatConversation.user_id == user.id))
+    if not conversation:
+        raise HTTPException(404, "Conversation not found")
+    rows = db.scalars(select(CoachMessage).where(
+        CoachMessage.user_id == user.id, CoachMessage.conversation_id == conversation_id)
         .order_by(CoachMessage.created_at.desc()).limit(limit)).all()
     return [{"role":r.role,"content":r.content,"created_at":r.created_at}
         for r in reversed(rows)]
 
 
 @app.post("/api/coach")
-def coach(data: CoachIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def coach(data: CoachIn, conversation_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if not data.message.strip() or len(data.message) > 4000:
         raise HTTPException(400, "Enter a message up to 4,000 characters")
     profile_row = db.scalar(select(FitnessProfile).where(FitnessProfile.user_id == user.id))
@@ -135,15 +170,23 @@ def coach(data: CoachIn, user: User = Depends(current_user), db: Session = Depen
         "weight_kg":profile_row.weight_kg,"activity_level":profile_row.activity_level,"goal":profile_row.goal}
         if profile_row else {})
     today = daily_nutrition(db, user.id, india_today())
-    history_rows = db.scalars(select(CoachMessage).where(CoachMessage.user_id == user.id)
+    conversation = db.scalar(select(ChatConversation).where(
+        ChatConversation.id == conversation_id, ChatConversation.user_id == user.id))
+    if not conversation:
+        raise HTTPException(404, "Conversation not found")
+    history_rows = db.scalars(select(CoachMessage).where(
+        CoachMessage.user_id == user.id, CoachMessage.conversation_id == conversation_id)
         .order_by(CoachMessage.created_at.desc()).limit(12)).all()
     history = [{"role":r.role,"content":r.content} for r in reversed(history_rows)]
     context = {"date_ist":india_today().isoformat(),"nutrition_totals":today["totals"],
         "recent_workouts":[{"activity":w.activity,"duration_min":w.duration_min,
         "calories_burned":w.calories_burned} for w in workout_history(db,user.id)[:5]]}
     reply = coach_reply(data.message, profile=profile, history=history, context=context)
-    db.add_all([CoachMessage(user_id=user.id,role="user",content=data.message),
-        CoachMessage(user_id=user.id,role="assistant",content=reply)])
+    db.add_all([CoachMessage(user_id=user.id,conversation_id=conversation_id,role="user",content=data.message),
+        CoachMessage(user_id=user.id,conversation_id=conversation_id,role="assistant",content=reply)])
+    if conversation.title == "New chat":
+        conversation.title = data.message[:60]
+    conversation.updated_at = datetime.utcnow()
     db.commit()
     return {"reply":reply}
 
