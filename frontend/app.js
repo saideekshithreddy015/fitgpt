@@ -133,7 +133,7 @@ $("unified-ai-form").onsubmit=async e=>{
       appendChat("assistant",result.summary||"I've prepared a log for you to review below.");
     }
   }catch(err){appendChat("assistant","I couldn't complete that just now: "+err.message);}
-  finally{button.disabled=false;button.textContent="↑"; field.focus();}
+  finally{button.disabled=false;button.textContent="↑"; field.focus(); loadConversations().catch(()=>{});}
 };
 async function quickLog(category,summary,data){
   const out=await api("/api/ai/confirm",{method:"POST",body:JSON.stringify({category,summary,data})});
