@@ -34,7 +34,7 @@ def parse_food_estimate(text: str):
 
 def coach_reply(message: str, profile: dict | None = None, history: list[dict] | None = None,
                 context: dict | None = None):
-    """Generate a natural conversational reply using Groq as the primary provider."""
+    """Generate a natural conversational reply using Gemini first, then configured fallbacks."""
     system = (
         "You are MacroFitGPT, a warm, thoughtful, highly capable conversational fitness and nutrition "
         "companion. Speak naturally like a helpful ChatGPT-style assistant: understand context, answer "
@@ -57,7 +57,28 @@ def coach_reply(message: str, profile: dict | None = None, history: list[dict] |
             messages.append({"role": role, "content": content})
     messages.append({"role": "user", "content": message})
 
-    # Groq is the primary provider. Do not silently prefer an optional OpenAI key.
+    # Gemini is the primary provider for MacroFitGPT's conversational assistant.
+    # Its OpenAI-compatible Chat Completions endpoint reuses the existing SDK.
+    if settings.gemini_api_key:
+        try:
+            from openai import OpenAI
+            client = OpenAI(
+                api_key=settings.gemini_api_key,
+                base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
+            )
+            result = client.chat.completions.create(
+                model=settings.gemini_model,
+                messages=messages,
+                temperature=0.55,
+                max_tokens=900
+            )
+            answer = result.choices[0].message.content
+            if answer:
+                return answer
+        except Exception:
+            pass
+
+    # Groq remains an optional fallback.
     if settings.groq_api_key:
         try:
             from groq import Groq
@@ -91,6 +112,6 @@ def coach_reply(message: str, profile: dict | None = None, history: list[dict] |
             pass
 
     return (
-        "I'm ready to chat, but the AI provider isn't configured or couldn't be reached. "
-        "Please check the Groq API key in the app's server environment and try again."
+        "I'm ready to chat, but the AI service isn't configured or couldn't be reached. "
+        "Please check the Gemini API key in the app's server environment and try again."
     )
