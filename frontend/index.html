@@ -20,7 +20,9 @@
 <section id="app-view" class="hidden">
   <aside class="app-sidebar" aria-label="Main navigation">
     <div class="sidebar-brand"><span class="brand-mark">MF</span><span>MacroFitGPT</span></div>
-    <button class="sidebar-new-chat" type="button" data-page="ai"><span class="nav-symbol">＋</span> New chat</button>
+    <button id="sidebar-new-chat" class="sidebar-new-chat" type="button"><span class="nav-symbol">＋</span> New chat</button>
+    <div class="sidebar-label chat-history-label">CHATS</div>
+    <nav id="conversation-list" class="conversation-list" aria-label="Recent conversations"><p class="conversation-empty">Your chats will appear here</p></nav>
     <div class="sidebar-label">YOUR WORKSPACE</div>
     <nav class="sidebar-nav">
       <button type="button" data-page="dashboard"><span class="nav-symbol">▦</span> Overview</button>
