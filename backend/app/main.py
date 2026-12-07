@@ -317,14 +317,22 @@ def ai_interpret(payload: dict, user: User = Depends(current_user), db: Session 
     message = str(payload.get("message", "")).strip()
     if not message or len(message) > 2000:
         raise HTTPException(400, "Enter a message up to 2,000 characters")
+    conversation_id = payload.get("conversation_id")
+    conversation = db.scalar(select(ChatConversation).where(
+        ChatConversation.id == conversation_id, ChatConversation.user_id == user.id))
+    if not conversation:
+        raise HTTPException(404, "Conversation not found")
     recent = db.scalars(select(DailyLog).where(DailyLog.user_id == user.id).order_by(DailyLog.logged_at.desc()).limit(8)).all()
     context = {"recent_logs": [{"category": r.category, "summary": r.summary} for r in recent]}
     result = interpret_message(message, context)
     if result.get("category") not in ("note", "unknown"):
         db.add_all([
-            CoachMessage(user_id=user.id, role="user", content=message),
-            CoachMessage(user_id=user.id, role="assistant", content=result.get("summary", "I reviewed your update."))
+            CoachMessage(user_id=user.id, conversation_id=conversation_id, role="user", content=message),
+            CoachMessage(user_id=user.id, conversation_id=conversation_id, role="assistant", content=result.get("summary", "I reviewed your update."))
         ])
+        if conversation.title == "New chat":
+            conversation.title = message[:60]
+        conversation.updated_at = datetime.utcnow()
         db.commit()
     return result
 
