@@ -40,12 +40,19 @@
     <div class="sidebar-spacer"></div>
     <div class="sidebar-footer"><span class="profile-dot">MF</span><span>My account</span><button id="logout" class="sidebar-logout" type="button">⋯</button></div>
   </aside>
-  <div class="app-content">  <div class="welcome" data-page-section="dashboard"><div><p class="eyebrow">YOUR DAILY OVERVIEW</p><h1>Welcome back, <span id="welcome-name">athlete</span></h1><p>Small consistent actions add up.</p></div><div class="date-chip" id="today"></div></div>
+  <div class="app-content">
+  <header class="workspace-topbar">
+    <button id="sidebar-toggle" class="icon-button" type="button" aria-label="Toggle sidebar" title="Toggle sidebar">☰</button>
+    <div class="workspace-title"><span class="workspace-mark">MF</span><span id="workspace-page-title">MacroFitGPT</span></div>
+    <div class="workspace-top-actions"><span class="workspace-status">Personal workspace</span><button id="workspace-menu" class="icon-button" type="button" aria-label="Workspace menu">⋯</button></div>
+  </header>
+  <div class="welcome" data-page-section="dashboard"><div><p class="eyebrow">YOUR DAILY OVERVIEW</p><h1>Welcome back, <span id="welcome-name">athlete</span></h1><p>Small consistent actions add up.</p></div><div class="date-chip" id="today"></div></div>
   
   <section class="panel ai-hub" data-page-section="ai">
     <div class="ai-heading"><div><h2>MacroFitGPT</h2></div></div>
     <div id="ai-conversation" class="ai-conversation" aria-live="polite"><div class="chat-bubble assistant">Hey! I’m MacroFitGPT. Ask me anything, or tell me what you ate, drank, trained or did today. I’ll understand naturally.</div><div id="ai-preview" class="ai-preview hidden"></div></div>
-    <form id="unified-ai-form" class="chat-composer"><textarea id="unified-message" rows="1" placeholder="Message MacroFitGPT…" aria-label="Message MacroFitGPT" required></textarea><button class="send-button" type="submit" aria-label="Send message" title="Send message">↑</button></form><p class="composer-hint">Enter to send · Shift + Enter for a new line · Logs are saved only after your confirmation</p>
+    <div id="chat-tools-menu" class="chat-tools-menu hidden"><button type="button" data-page="food">Open nutrition</button><button type="button" data-page="workout">Open training</button><button type="button" data-page="train">Start workout</button><button type="button" data-page="history">View history</button></div>
+    <form id="unified-ai-form" class="chat-composer"><button id="chat-tools-toggle" class="composer-plus" type="button" aria-label="Open tools" title="Open tools">＋</button><textarea id="unified-message" rows="1" placeholder="Message MacroFitGPT…" aria-label="Message MacroFitGPT" required></textarea><button class="send-button" type="submit" aria-label="Send message" title="Send message">↑</button></form><p class="composer-hint">Enter to send · Shift + Enter for a new line · Logs are saved only after your confirmation</p>
   </section>
   <div class="stats" id="stats" data-page-section="dashboard"></div>
   <section class="panel quick-panel" data-page-section="dashboard"><div class="section-heading"><div><p class="eyebrow">QUICK TRACKING</p><h2>Daily essentials</h2></div><span class="muted">Manual entry</span></div>
