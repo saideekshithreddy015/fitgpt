@@ -217,3 +217,13 @@ body.sidebar-collapsed .sidebar-footer{justify-content:center;padding:12px 0 2px
  .composer-hint{font-size:10px}
  .app-content>.welcome,.app-content>.stats,.app-content>[data-page-section],.app-content>.grid{width:calc(100% - 24px)}
 }
+
+
+/* Conversation threads in the sidebar */
+.conversation-list{display:flex;flex-direction:column;gap:3px;margin:4px 0 16px;max-height:34vh;overflow-y:auto}
+.conversation-empty{margin:6px 10px;color:#777;font-size:11px;line-height:1.5}
+.conversation-link{width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:9px 11px;border:0;border-radius:8px;background:transparent;color:#aaa;font:inherit;font-size:12px;cursor:pointer}
+.conversation-link:hover{background:#1d1d1d;color:#eee}
+.conversation-link.active{background:#252525;color:#f1f1f1}
+body.sidebar-collapsed .chat-history-label,body.sidebar-collapsed .conversation-list{display:none!important}
+@media(max-width:760px){.conversation-list,.chat-history-label{display:none!important}}
