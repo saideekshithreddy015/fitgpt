@@ -108,6 +108,8 @@ $("sleep-form").onsubmit=async e=>{e.preventDefault();try{const hours=+$("sleep-
 let historyOffset = 0;
 let historyHasMore = false;
 function showPage(page){
+  const titles={dashboard:"Overview",ai:"MacroFitGPT",food:"Nutrition",workout:"Training",train:"Train Workout",history:"Progress & history"};
+  const title=$("workspace-page-title"); if(title) title.textContent=titles[page]||"MacroFitGPT";
   document.querySelectorAll("[data-page-section]").forEach(section=>{
     section.classList.toggle("hidden",section.dataset.pageSection!==page);
   });
@@ -192,3 +194,34 @@ $("train-end")?.addEventListener("click",async()=>{
 });
 $("train-add-exercise")?.addEventListener("click",async()=>{const exercise=$("train-exercise").value.trim();if(!exercise)return;if(!activeTrainSession){$("train-message").textContent="Start a workout before adding exercises.";return;}const item={exercise:exercise,sets:+$("train-sets").value,reps:+$("train-reps").value,weight_kg:+$("train-weight").value||0};try{const saved=await api("/api/train/"+activeTrainSession.id+"/exercises",{method:"POST",body:JSON.stringify(item)});trainExercises.push(saved);$("train-exercise").value="";renderTrainExercises();$("train-message").textContent="Exercise saved to this workout."; }catch(e){$("train-message").textContent=e.message;}});
 $("train-refresh")?.addEventListener("click",loadTrainSessions);
+
+/* ChatGPT-style workspace chrome */
+const sidebarToggle=$("sidebar-toggle");
+if(sidebarToggle){
+  const saved=localStorage.getItem("macrofit_sidebar_collapsed")==="1";
+  document.body.classList.toggle("sidebar-collapsed",saved);
+  sidebarToggle.addEventListener("click",()=>{
+    document.body.classList.toggle("sidebar-collapsed");
+    localStorage.setItem("macrofit_sidebar_collapsed",document.body.classList.contains("sidebar-collapsed")?"1":"0");
+  });
+}
+const toolsToggle=$("chat-tools-toggle"),toolsMenu=$("chat-tools-menu");
+if(toolsToggle&&toolsMenu){
+  toolsToggle.addEventListener("click",()=>toolsMenu.classList.toggle("hidden"));
+  document.addEventListener("click",e=>{
+    if(!toolsMenu.contains(e.target)&&e.target!==toolsToggle)toolsMenu.classList.add("hidden");
+  });
+  toolsMenu.querySelectorAll("[data-page]").forEach(button=>button.addEventListener("click",()=>{
+    toolsMenu.classList.add("hidden");showPage(button.dataset.page);
+  }));
+}
+const composerField=$("unified-message");
+if(composerField){
+  composerField.addEventListener("input",()=>{
+    composerField.style.height="auto";
+    composerField.style.height=Math.min(composerField.scrollHeight,160)+"px";
+  });
+  composerField.addEventListener("keydown",event=>{
+    if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("unified-ai-form").requestSubmit();}
+  });
+}
