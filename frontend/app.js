@@ -20,7 +20,7 @@ $("profile-form").onsubmit=async e=>{e.preventDefault();try{const data={age:+$("
 $("estimate-food").onclick=async()=>{try{const out=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text:$("food-text").value})});$("food-note").textContent=out.note||"Review this estimate before saving.";if(out.calories!==undefined){$("food-qty").value=out.quantity_g;$("food-cal").value=out.calories;$("food-pro").value=out.protein_g;$("food-carb").value=out.carbs_g;$("food-fat").value=out.fat_g;$("food-fibre").value=out.fibre_g;}}catch(err){$("food-note").textContent=err.message;}};
 $("food-form").onsubmit=async e=>{e.preventDefault();try{await api("/api/foods",{method:"POST",body:JSON.stringify({food_name:$("food-text").value,quantity_g:+$("food-qty").value,calories:+$("food-cal").value,protein_g:+$("food-pro").value,carbs_g:+$("food-carb").value,fat_g:+$("food-fat").value,fibre_g:+$("food-fibre").value})});$("food-note").textContent="Food saved.";await loadDashboard();}catch(err){$("food-note").textContent=err.message;}};
 $("workout-form").onsubmit=async e=>{e.preventDefault();try{const out=await api("/api/workouts",{method:"POST",body:JSON.stringify({activity:$("workout-name").value,duration_min:+$("workout-duration").value,intensity:$("workout-intensity").value})});$("workout-message").textContent=`Saved. Estimated ${out.calories_burned} kcal burned.`;await loadDashboard();}catch(err){$("workout-message").textContent=err.message;}};
-if(token)loadDashboard().then(()=>showPage("ai")).catch(()=>{token=null;localStorage.removeItem("fitgpt_token");showApp(false);});else showApp(false);
+if(token)loadDashboard().then(async()=>{await initializeConversations();showPage("ai");}).catch(()=>{token=null;localStorage.removeItem("fitgpt_token");showApp(false);});else showApp(false);
 
 
 async function refreshDailyLogs(){
@@ -65,16 +65,55 @@ function appendChat(role,content){
   bubble.textContent=content;
   host.appendChild(bubble); host.scrollTop=host.scrollHeight;
 }
-async function loadCoachHistory(){
-  const host=$("ai-conversation"); if(!host||!token)return;
-  try{
-    const rows=await api("/api/coach/history?limit=60");
-    if(rows.length){
-      host.innerHTML="";
-      rows.forEach(row=>appendChat(row.role,row.content));
-    }
-  }catch(_){}
+let activeConversationId=null;
+async function loadConversations(){
+  const host=$("conversation-list"); if(!host||!token)return;
+  const rows=await api("/api/conversations");
+  host.innerHTML="";
+  if(!rows.length){host.innerHTML="<p class='conversation-empty'>No conversations yet</p>";return rows;}
+  rows.forEach(row=>{
+    const button=document.createElement("button");
+    button.type="button";button.className="conversation-link"+(row.id===activeConversationId?" active":"");
+    button.dataset.conversationId=row.id;button.textContent=row.title||"New chat";
+    button.title=row.title||"New chat";
+    button.addEventListener("click",()=>selectConversation(row.id));
+    host.appendChild(button);
+  });
+  return rows;
 }
+async function createNewChat(){
+  if(!token)return;
+  const row=await api("/api/conversations",{method:"POST",body:"{}"});
+  activeConversationId=row.id;
+  const host=$("ai-conversation");host.innerHTML="";
+  const preview=$("ai-preview");if(preview){preview.innerHTML="";preview.classList.add("hidden");}
+  appendChat("assistant","Hey! I’m MacroFitGPT. What would you like to work on?");
+  $("unified-message").value="";
+  showPage("ai");
+  await loadConversations();
+  $("unified-message").focus();
+}
+async function selectConversation(id){
+  activeConversationId=Number(id);
+  showPage("ai");
+  await loadCoachHistory();
+  await loadConversations();
+}
+async function initializeConversations(){
+  const rows=await loadConversations();
+  if(rows&&rows.length){activeConversationId=rows[0].id;await loadCoachHistory();}
+  else await createNewChat();
+}
+async function loadCoachHistory(){
+  const host=$("ai-conversation"); if(!host||!token||!activeConversationId)return;
+  try{
+    const rows=await api("/api/coach/history?conversation_id="+encodeURIComponent(activeConversationId)+"&limit=60");
+    host.innerHTML="";
+    if(rows.length)rows.forEach(row=>appendChat(row.role,row.content));
+    else appendChat("assistant","Hey! I’m MacroFitGPT. What would you like to work on?");
+  }catch(err){host.innerHTML="";appendChat("assistant","I couldn't load this conversation: "+err.message);}
+}
+$("sidebar-new-chat")?.addEventListener("click",()=>createNewChat().catch(err=>alert(err.message)));
 $("unified-ai-form").onsubmit=async e=>{
   e.preventDefault();
   const button=e.submitter;
@@ -85,9 +124,9 @@ $("unified-ai-form").onsubmit=async e=>{
   appendChat("user",message);
   field.value="";
   try{
-    const result=await api("/api/ai/interpret",{method:"POST",body:JSON.stringify({message})});
+    const result=await api("/api/ai/interpret",{method:"POST",body:JSON.stringify({message,conversation_id:activeConversationId})});
     if(result.category==="note"||result.category==="unknown"){
-      const answer=await api("/api/coach",{method:"POST",body:JSON.stringify({message})});
+      const answer=await api("/api/coach?conversation_id="+encodeURIComponent(activeConversationId),{method:"POST",body:JSON.stringify({message})});
       appendChat("assistant",answer.reply);
     }else{
       renderAiPreview(result);
