@@ -119,7 +119,28 @@
       <label>Activity<select id="activity"><option value="sedentary">Sedentary</option><option value="light">Light</option><option value="moderate" selected>Moderate</option><option value="active">Active</option><option value="very_active">Very active</option></select></label>
       <label>Goal<select id="goal"><option value="maintenance">Maintenance</option><option value="fat_loss">Fat loss</option><option value="muscle_gain">Muscle gain</option></select></label>
       <button class="primary span-2">Save profile</button></form><p id="profile-message" class="muted"></p></section>
-    <section class="panel" data-page-section="food"><h2>Log food</h2><form id="food-form"><label>Food and portion<input id="food-text" placeholder="e.g. cooked rice 200 g" required></label><button type="button" id="estimate-food" class="secondary">Suggest estimate</button><div class="form-grid"><label>Quantity (g)<input id="food-qty" type="number" value="100" min="1" required></label><label>Calories<input id="food-cal" type="number" min="0" required></label><label>Protein (g)<input id="food-pro" type="number" min="0" step=".1" required></label><label>Carbs (g)<input id="food-carb" type="number" min="0" step=".1" required></label><label>Fat (g)<input id="food-fat" type="number" min="0" step=".1" required></label><label>Fibre (g)<input id="food-fibre" type="number" min="0" step=".1" value="0"></label></div><p id="food-note" class="muted">Estimates need your confirmation before saving.</p><button class="primary">Save food</button></form></section>
+    <section class="panel food-log-panel" data-page-section="food">
+      <div class="food-log-heading"><div><p class="eyebrow">SMART FOOD LOGBOOK</p><h2>Log your food</h2><p class="muted">Enter what you ate. MacroFit calculates the nutrition for your portion.</p></div></div>
+      <form id="food-form">
+        <label>Food name<input id="food-text" placeholder="e.g. cooked rice, grilled chicken, paneer curry" required></label>
+        <div class="form-grid food-quantity-grid">
+          <label>Amount<input id="food-amount" type="number" value="100" min="0.01" step="any" required></label>
+          <label>Unit<select id="food-unit"><option value="g">Grams (g)</option><option value="lb">Pounds (lb)</option><option value="cup">Cup measure</option></select></label>
+          <label id="cup-fraction-label" class="hidden">Cup size<select id="cup-fraction"><option value="0.25">¼ cup</option><option value="0.5">½ cup</option><option value="0.75">¾ cup</option><option value="1" selected>1 cup</option></select></label>
+        </div>
+        <div class="food-mode-row"><span class="muted">Logging mode</span><div class="food-mode-options"><label><input type="radio" name="food-mode" value="quick" checked> Quick log</label><label><input type="radio" name="food-mode" value="recipe"> Recipe-assisted</label></div></div>
+        <details class="recipe-details" id="recipe-details"><summary>Optional recipe details <span>Not required</span></summary><p class="muted">For homemade dishes, add ingredients and amounts if you know them. You can leave this blank.</p><label>Ingredients and preparation<textarea id="food-recipe" rows="3" placeholder="e.g. 150 g paneer, 1 tbsp oil, 1 tomato, onion and spices"></textarea></label></details>
+        <button type="button" id="estimate-food" class="secondary">Calculate nutrition</button>
+        <div id="food-preview" class="food-preview hidden" aria-live="polite">
+          <div class="food-preview-title"><div><small>YOUR PORTION</small><h3 id="food-preview-name">Food nutrition</h3></div><strong id="food-preview-cal">— kcal</strong></div>
+          <div class="food-macro-grid"><div><small>Protein</small><b id="food-preview-pro">—</b></div><div><small>Carbs</small><b id="food-preview-carb">—</b></div><div><small>Fat</small><b id="food-preview-fat">—</b></div><div><small>Fibre</small><b id="food-preview-fibre">—</b></div></div>
+          <div class="food-micros"><h4>Micronutrients</h4><p id="food-micros-note" class="muted">Only nutrients supplied by the selected reference source will be shown. Missing values are not guessed.</p><div id="food-micros-list"></div></div>
+        </div>
+        <div class="form-grid hidden" id="food-manual-values"><label>Calories<input id="food-cal" type="number" min="0" required></label><label>Protein (g)<input id="food-pro" type="number" min="0" step=".1" required></label><label>Carbs (g)<input id="food-carb" type="number" min="0" step=".1" required></label><label>Fat (g)<input id="food-fat" type="number" min="0" step=".1" required></label><label>Fibre (g)<input id="food-fibre" type="number" min="0" step=".1" value="0"></label></div>
+        <p id="food-note" class="muted">Calculate and review the estimate before adding it to today's log.</p>
+        <button class="primary" id="save-food-button" disabled>Add to today's log</button>
+      </form>
+    </section>
     <section class="panel" data-page-section="workout"><h2>Log workout</h2><form id="workout-form"><label>Activity<input id="workout-name" placeholder="e.g. strength training" required></label><div class="form-grid"><label>Duration (minutes)<input id="workout-duration" type="number" min="1" required></label><label>Intensity<select id="workout-intensity"><option value="light">Light</option><option value="moderate" selected>Moderate</option><option value="vigorous">Vigorous</option></select></label></div><button class="primary">Save workout</button><p id="workout-message" class="muted"></p></form></section>
   </div>
   <div class="grid lower"><section class="panel" data-page-section="food"><h2>Today's food</h2><div id="food-list" class="list"></div></section><section class="panel" data-page-section="workout"><h2>Recent workouts</h2><div id="workout-list" class="list"></div></section></div>
