@@ -45,7 +45,7 @@ $("estimate-food").onclick=async()=>{
   const recipe=$("food-recipe").value.trim();
   const mode=document.querySelector('input[name="food-mode"]:checked').value;
   const text=food+" "+grams.toFixed(1)+" g";
-  const out=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text,recipe_details:mode==="recipe"?recipe:""})});
+  const out=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text,recipe_details:mode==="recipe"?recipe:"",cooked_weight_g:mode==="recipe"?Number($("food-cooked-weight").value)||null:null})});
   if(out.calories===undefined)throw new Error(out.note||"No reliable nutrition match. Try a more specific food name or enter values manually.");
   currentFoodEstimate={...out,quantity_g:grams,food_name:food,recipe_details:recipe||null};
   $("food-preview").classList.remove("hidden");
