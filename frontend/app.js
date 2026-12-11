@@ -35,7 +35,6 @@ function foodQuantityInGrams(){
  return gramsPerCup*cupFactor;
 }
 $("food-unit").addEventListener("change",()=>{$("cup-fraction-label").classList.toggle("hidden",$("food-unit").value!=="cup");currentFoodEstimate=null;$("save-food-button").disabled=true;});
-document.querySelectorAll('input[name="food-mode"]').forEach(el=>el.addEventListener("change",()=>{$("recipe-details").open=el.value==="recipe"&&el.checked;currentFoodEstimate=null;$("save-food-button").disabled=true;}));
 $("food-text").addEventListener("input",()=>{currentFoodEstimate=null;$("save-food-button").disabled=true;});
 $("food-amount").addEventListener("input",()=>{currentFoodEstimate=null;$("save-food-button").disabled=true;});
 $("estimate-food").onclick=async()=>{
@@ -43,9 +42,9 @@ $("estimate-food").onclick=async()=>{
   const grams=foodQuantityInGrams(),food=$("food-text").value.trim();
   if(!food)throw new Error("Enter a food name first.");
   const recipe=$("food-recipe").value.trim();
-  const mode=document.querySelector('input[name="food-mode"]:checked').value;
   const text=food+" "+grams.toFixed(1)+" g";
-  const out=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text,recipe_details:mode==="recipe"?recipe:"",cooked_weight_g:mode==="recipe"?Number($("food-cooked-weight").value)||null:null})});
+  $("estimate-food").disabled=true;$("estimate-food").textContent="Calculating…";$("food-note").textContent="Finding a nutrition match for your portion…";
+  const out=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text,recipe_details:recipe,cooked_weight_g:recipe?(Number($("food-cooked-weight").value)||null):null})});
   if(out.calories===undefined)throw new Error(out.note||"No reliable nutrition match. Try a more specific food name or enter values manually.");
   currentFoodEstimate={...out,quantity_g:grams,food_name:food,recipe_details:recipe||null};
   $("food-preview").classList.remove("hidden");
@@ -61,6 +60,7 @@ $("estimate-food").onclick=async()=>{
   $("food-note").textContent=(out.note||out.basis||"Estimate ready for review.")+" Source: "+(out.source||"reference estimate")+". Values are estimates, not laboratory measurements.";
   $("save-food-button").disabled=false;
  }catch(err){$("food-note").textContent=err.message;$("save-food-button").disabled=true;}
+ finally{$("estimate-food").disabled=false;$("estimate-food").textContent="Calculate nutrition";}
 };
 $("food-form").onsubmit=async e=>{
  e.preventDefault();
