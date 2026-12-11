@@ -164,7 +164,8 @@ function showPage(page){
   });
   if(page==="history") loadHistory(true);
   if(page==="train") loadTrainSessions();
-  if(page==="ai") loadCoachHistory();\n  if(page==="faq") loadFaqHistory();
+  if(page==="ai") loadCoachHistory();
+  if(page==="faq") loadFaqHistory();
 }
 document.querySelectorAll("[data-page]").forEach(button=>{
   button.addEventListener("click",()=>showPage(button.dataset.page));
