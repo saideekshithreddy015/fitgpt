@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MacroFitGPT — Your food. Your fitness. Your AI companion.</title><link rel="stylesheet" href="/style.css">
+  <title>MacroFitGPT — Your food. Your fitness. Your progress.</title><link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <header class="topbar auth-topbar"><div class="brand">Macro<span>FitGPT</span></div><div id="user-area"><button id="logout-auth" class="ghost hidden">Log out</button></div></header>
 <main class="shell">
 <section id="auth-view" class="auth-grid">
-  <div class="hero"><p class="eyebrow">FITNESS • NUTRITION • CONSISTENCY</p><h1>Build strength.<br><span>Track progress.</span></h1><p>One intelligent space for nutrition, training, movement and recovery — with AI at the centre.</p></div>
+  <div class="hero"><p class="eyebrow">FITNESS • NUTRITION • CONSISTENCY</p><h1>Build strength.<br><span>Track progress.</span></h1><p>One intelligent space for nutrition, training, movement and recovery — with clear data, useful tools and training science.</p></div>
   <div class="panel google-auth-panel">
     <h2>Sign in or create your account</h2>
     <p class="muted">Use your Google Account to securely access MacroFitGPT. New users get an account automatically.</p>
@@ -23,7 +23,7 @@
     <div class="sidebar-label">YOUR WORKSPACE</div>
     <nav class="sidebar-nav">
       <button type="button" data-page="dashboard"><span class="nav-symbol">▦</span> Overview</button>
-      <button type="button" data-page="ai" class="active"><span class="nav-symbol">▤</span> AI Companion</button>\n      <button type="button" data-page="faq"><span class="nav-symbol">?</span> FAQ AI</button>
+      <button type="button" data-page="library" class="active"><span class="nav-symbol">✦</span> Training library</button>
       <button type="button" data-page="food"><span class="nav-symbol">◫</span> Nutrition</button>
       <button type="button" data-page="workout"><span class="nav-symbol">⌁</span> Training dashboard</button>
       <button type="button" data-page="train"><span class="nav-symbol">▶</span> Train Workout</button>
@@ -47,17 +47,19 @@
   </header>
   <div class="welcome" data-page-section="dashboard"><div><p class="eyebrow">YOUR DAILY OVERVIEW</p><h1>Welcome back, <span id="welcome-name">athlete</span></h1><p>Small consistent actions add up.</p></div><div class="date-chip" id="today"></div></div>
   
-  <section class="panel ai-hub" data-page-section="ai">
-    <div class="ai-heading"><div><h2>MacroFitGPT</h2></div></div>
-    <div id="ai-conversation" class="ai-conversation" aria-live="polite"><div class="chat-bubble assistant">Hey! I’m MacroFitGPT. Ask me anything, or tell me what you ate, drank, trained or did today. I’ll understand naturally.</div></div><div id="ai-preview" class="ai-preview hidden"></div>
-    <div id="chat-tools-menu" class="chat-tools-menu hidden"><button type="button" data-page="food">Open nutrition</button><button type="button" data-page="workout">Open training</button><button type="button" data-page="train">Start workout</button><button type="button" data-page="history">View history</button></div>
-    <form id="unified-ai-form" class="chat-composer"><button id="chat-tools-toggle" class="composer-plus" type="button" aria-label="Open tools" title="Open tools">＋</button><textarea id="unified-message" rows="1" placeholder="Message MacroFitGPT…" aria-label="Message MacroFitGPT" required></textarea><button class="send-button" type="submit" aria-label="Send message" title="Send message">↑</button></form><p class="composer-hint">Enter to send · Shift + Enter for a new line · Logs are saved only after your confirmation</p>
-  </section>
-  <section class="panel ai-hub faq-hub hidden" data-page-section="faq">
-    <div class="ai-heading"><div><p class="eyebrow">ASK • LEARN • UNDERSTAND</p><h2>MacroFit FAQ</h2><p class="muted">Your MacroFit AI for nutrition, food, calories, macros, diet, training and recovery questions. Questions here won't create food or workout logs.</p></div></div>
-    <div id="faq-conversation" class="ai-conversation" aria-live="polite"></div>
-    <form id="faq-ai-form" class="chat-composer"><textarea id="faq-message" rows="1" placeholder="Ask a nutrition or fitness question…" aria-label="Ask MacroFit FAQ" required></textarea><button class="send-button" type="submit" aria-label="Send question" title="Send question">↑</button></form>
-    <p class="composer-hint">Enter to send · Shift + Enter for a new line · FAQ questions stay separate from your daily logbook chat</p>
+  <section class="panel" data-page-section="library">
+    <div class="section-heading"><div><p class="eyebrow">TRAIN SMARTER • BUILD CAPACITY</p><h2>Training library</h2><p class="muted">Understand training systems, choose a split, and build a balanced programme. Educational reference guides, not a personalised prescription.</p></div></div>
+    <div class="library-grid">
+      <article class="library-card"><span class="library-tag">2–3 DAYS/WEEK</span><h3>Full body</h3><p>Train squat, hinge, push, pull, carry and core patterns in each session.</p><b>Best for:</b> beginners, busy schedules and consistent frequency.</article>
+      <article class="library-card"><span class="library-tag">4 DAYS/WEEK</span><h3>Upper / lower</h3><p>Alternate upper-body and lower-body sessions, usually training each area twice weekly.</p><b>Best for:</b> balanced hypertrophy and strength with recovery days.</article>
+      <article class="library-card"><span class="library-tag">3–6 DAYS/WEEK</span><h3>Push / pull / legs</h3><p>Push: chest, shoulders, triceps. Pull: back, biceps. Legs: quads, hamstrings, glutes and calves.</p><b>Best for:</b> focused sessions and consistent weekly training.</article>
+      <article class="library-card"><span class="library-tag">4–6 DAYS/WEEK</span><h3>Body-part split</h3><p>Give one or two muscle groups a dedicated session. Weekly volume and recovery matter more than the split name.</p><b>Best for:</b> experienced lifters who prefer muscle-specific sessions.</article>
+      <article class="library-card"><span class="library-tag">PERFORMANCE</span><h3>Athletic training</h3><p>Combine strength, acceleration, deceleration, jumping/landing, change of direction, mobility and sport-specific skill.</p><b>Key idea:</b> train qualities that transfer to your sport.</article>
+      <article class="library-card"><span class="library-tag">HYROX</span><h3>HYROX preparation</h3><p>Develop running capacity plus SkiErg, sled push/pull, burpee broad jumps, rowing, farmer’s carry, sandbag lunges and wall balls.</p><b>Key idea:</b> practise pacing and transitions; progress volume gradually.</article>
+      <article class="library-card"><span class="library-tag">CONCURRENT</span><h3>Hybrid training</h3><p>Combine resistance training with endurance work. Manage hard-day spacing, total load, fuelling and sleep.</p><b>Best for:</b> strength and cardiovascular fitness together.</article>
+      <article class="library-card"><span class="library-tag">MUSCLE & STRENGTH</span><h3>Hypertrophy vs strength</h3><p>Hypertrophy prioritises challenging sets and progressive volume. Strength prioritises heavier practice, technique and longer rest.</p><b>Key idea:</b> both need progressive overload and quality movement.</article>
+    </div>
+    <div class="library-note"><h3>How to structure a balanced session</h3><ol><li>Warm up with easy movement and specific preparation.</li><li>Place priority strength or power work early, while fresh.</li><li>Perform accessory work for muscle balance and weak points.</li><li>Add conditioning appropriate to the goal, not random fatigue.</li><li>Record sets, reps, load and effort; progress gradually.</li></ol><p class="muted">Stop for sharp pain, dizziness, chest tightness or unusual breathlessness.</p></div>
   </section>
   <div class="stats" id="stats" data-page-section="dashboard"></div>
   <section class="panel quick-panel" data-page-section="dashboard"><div class="section-heading"><div><p class="eyebrow">QUICK TRACKING</p><h2>Daily essentials</h2></div><span class="muted">Manual entry</span></div>
