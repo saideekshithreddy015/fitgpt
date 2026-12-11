@@ -21,7 +21,7 @@ from app.security import hash_password, create_token, current_user
 from app.calculations import calculate_energy, estimate_workout_calories
 from app.services import daily_nutrition, workout_history, get_weight, save_food_log, save_workout_log
 from app.time_utils import india_today, india_day_utc_bounds
-from app.ai import parse_food_estimate
+from app.ai import parse_food_estimate, estimate_recipe_portion
 from app.unified_ai import interpret_message
 from app.ml import train_personal_calorie_model
 
@@ -110,6 +110,15 @@ def estimate_food(payload: dict, user: User = Depends(current_user)):
     text_value = str(payload.get("text", "")).strip()
     if not text_value:
         raise HTTPException(400, "Enter a food description")
+    recipe_details = str(payload.get("recipe_details", "") or "").strip()
+    portion_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:g|grams?)\b", text_value, re.I)
+    requested_portion = float(portion_match.group(1)) if portion_match else 100.0
+    cooked_weight = payload.get("cooked_weight_g")
+    if recipe_details:
+        recipe_result = estimate_recipe_portion(recipe_details, requested_portion,
+            float(cooked_weight) if cooked_weight not in (None, "") else None)
+        if recipe_result:
+            return recipe_result
     local = parse_food_estimate(text_value)
     if "calories" in local:
         local["source"] = "MacroFit reference database"
@@ -139,13 +148,20 @@ def estimate_food(payload: dict, user: User = Depends(current_user)):
                     **{k: round(v * factor, 1) for k, v in per100.items()},
                     "source": "Open Food Facts", "product_brand": str(product.get("brands") or "")[:120],
                     "product_code": str(product.get("code") or "")[:40],
+                    "micronutrients": {label: round(float(n[key]) * factor, 2) for label, key in {
+                        "sodium_mg":"sodium_100g", "potassium_mg":"potassium_100g",
+                        "calcium_mg":"calcium_100g", "iron_mg":"iron_100g",
+                        "magnesium_mg":"magnesium_100g", "vitamin_a_ug":"vitamin-a_100g",
+                        "vitamin_c_mg":"vitamin-c_100g", "vitamin_d_ug":"vitamin-d_100g",
+                        "vitamin_b12_ug":"vitamin-b12_100g"
+                    }.items() if n.get(key) not in (None, "")},
                     "basis": "Product label values scaled from per 100 g", "needs_confirmation": True,
                     "note": "Possible packaged-food match found. Check product and portion; community-submitted label data may be incomplete."}
     except Exception:
         pass
     local["note"] = "No reliable match found in MacroFit's reference data or Open Food Facts. Enter values from a product label or trusted source before saving."
     local["source"] = "No match"
-    return local
+    return {**local, "micronutrients": {}}
 
 @app.post("/api/foods")
 def add_food(data: FoodIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
