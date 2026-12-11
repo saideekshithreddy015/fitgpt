@@ -34,25 +34,37 @@ async function loadDashboard(){
 }
 $("profile-form").onsubmit=async e=>{e.preventDefault();try{const data={age:+$("age").value,sex:$("sex").value,height_cm:+$("height").value,weight_kg:+$("weight").value,activity_level:$("activity").value,goal:$("goal").value};const out=await api("/api/profile",{method:"PUT",body:JSON.stringify(data)});$("profile-message").textContent=`Saved. Estimated maintenance: ${out.targets.tdee} kcal/day.`;await loadDashboard();}catch(err){$("profile-message").textContent=err.message;}};
 let currentFoodEstimate=null;
-function foodQuantityInGrams(){
- const amount=Number($("food-amount").value),unit=$("food-unit").value,food=$("food-text").value.toLowerCase();
+function foodQuantityInGrams(match, food){
+ const amount=Number($("food-amount").value),unit=$("food-unit").value,query=(food||$("food-text").value).toLowerCase();
  if(!Number.isFinite(amount)||amount<=0)throw new Error("Enter a valid food quantity.");
- if(unit==="g")return amount;
- if(unit==="lb")return amount*453.59237;
- const cupFactor=Number($("cup-fraction").value);
- // Household cup weights are food-dependent approximations; user can switch to grams for precision.
- let gramsPerCup=120;
- if(/rice/.test(food))gramsPerCup=/cooked|boiled/.test(food)?158:185;
- else if(/chicken|meat|fish/.test(food))gramsPerCup=140;
- else if(/paneer|cheese/.test(food))gramsPerCup=150;
- else if(/milk|water|juice/.test(food))gramsPerCup=240;
- else if(/oat/.test(food))gramsPerCup=80;
- else if(/dal|lentil|beans/.test(food))gramsPerCup=190;
- return gramsPerCup*cupFactor;
+ if(unit==="g")return {grams:amount,label:null};
+ if(unit==="lb")return {grams:amount*453.59237,label:null};
+ if(unit==="count"){
+  const requested=($("count-unit-name").value||"").trim().toLowerCase();
+  const portions=(match&&match.food_portions)||[];
+  const chosen=portions.filter(p=>Number(p.gram_weight)>0).find(p=>{
+   const label=((p.modifier||"")+" "+(p.unit||"")).toLowerCase();
+   return requested?label.includes(requested):/(slice|piece|egg)/.test(label);
+  });
+  if(!chosen)throw new Error("No reliable piece-size reference was found for this food. Enter grams or cups, or choose a more specific food match.");
+  const gramsPerUnit=Number(chosen.gram_weight)/Math.max(Number(chosen.amount)||1,0.0001);
+  let unitName=(requested||chosen.modifier||chosen.unit||"piece").replace(/^\\d+(?:\\.\\d+)?\\s*/,"").trim()||"piece";
+  return {grams:amount*gramsPerUnit,label:amount+" "+(amount===1?unitName:(unitName.endsWith("s")?unitName:unitName+"s"))};
+ }
+ const fraction=Number($("cup-fraction").value);let perCup=120;
+ if(/rice/.test(query))perCup=/cooked|boiled/.test(query)?158:185;
+ else if(/chicken|meat|fish/.test(query))perCup=140;
+ else if(/paneer|cheese/.test(query))perCup=150;
+ else if(/milk|water|juice/.test(query))perCup=240;
+ else if(/oat/.test(query))perCup=80;
+ else if(/dal|lentil|beans/.test(query))perCup=190;
+ return {grams:perCup*fraction,label:null};
 }
-$("food-unit").addEventListener("change",()=>{$("cup-fraction-label").classList.toggle("hidden",$("food-unit").value!=="cup");currentFoodEstimate=null;$("save-food-button").disabled=true;});
+$("food-unit").addEventListener("change",()=>{$("cup-fraction-label").classList.toggle("hidden",$("food-unit").value!=="cup");$("count-unit-label").classList.toggle("hidden",$("food-unit").value!=="count");currentFoodEstimate=null;$("save-food-button").disabled=true;});
 $("food-text").addEventListener("input",()=>{currentFoodEstimate=null;$("save-food-button").disabled=true;});
 $("food-amount").addEventListener("input",()=>{currentFoodEstimate=null;$("save-food-button").disabled=true;});
+$("count-unit-name").addEventListener("input",()=>{currentFoodEstimate=null;$("save-food-button").disabled=true;});
+
 function scoreFoodMatch(query, match){
  const norm=v=>String(v||"").toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\\s+/g," ").trim();
  const q=norm(query), d=norm(match.description), tokens=q.split(" ").filter(t=>t.length>1);
@@ -74,7 +86,7 @@ async function calculateFood(){
   const rawFood=$("food-text").value.trim();if(!rawFood)throw new Error("Enter a food name first.");
   const leading=rawFood.match(/^([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|grams?)\\s+(?:of\\s+)?(.+)$/i);
   const trailing=rawFood.match(/^(.+?)\\s+([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|grams?)$/i);
-  let food=rawFood, grams=foodQuantityInGrams();
+  let food=rawFood, grams=null, portionLabel=null;
   if(leading){food=leading[3].trim();grams=Number(leading[1])*(leading[2].toLowerCase()==="kg"?1000:1);}
   else if(trailing){food=trailing[1].trim();grams=Number(trailing[2])*(trailing[3].toLowerCase()==="kg"?1000:1);}
   if(!food)throw new Error("Enter a food name after the quantity.");
@@ -89,13 +101,16 @@ async function calculateFood(){
   if(matches.length){
    matches.sort((a,b)=>scoreFoodMatch(food,b)-scoreFoodMatch(food,a));
    match=matches[0];
+   const portion=foodQuantityInGrams(match,food);grams=portion.grams;portionLabel=portion.label;
    detail=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text:food+" "+grams.toFixed(1)+" g",fdc_id:match.fdc_id,recipe_details:recipe,cooked_weight_g:recipe?(Number($("food-cooked-weight").value)||null):null})});
   }else{
+   if($("food-unit").value==="count")throw new Error("No reliable piece-size match was found. Choose a more specific food or enter grams.");
+   const portion=foodQuantityInGrams(null,food);grams=portion.grams;portionLabel=portion.label;
    detail=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text:food+" "+grams.toFixed(1)+" g",recipe_details:recipe,cooked_weight_g:recipe?(Number($("food-cooked-weight").value)||null):null})});
    if(detail.source==="No match")throw new Error("I couldn't find a reliable match. Try adding the preparation, such as cooked rice or boiled egg.");
   }
-  currentFoodEstimate={...detail,quantity_g:grams,food_name:detail.food_name||(match&&match.description)||food,recipe_details:recipe||null};
-  $("food-preview").classList.remove("hidden");$("food-preview-name").textContent=currentFoodEstimate.food_name+" · "+grams.toFixed(1)+" g";
+  currentFoodEstimate={...detail,quantity_g:grams,portion_label:portionLabel,food_name:detail.food_name||(match&&match.description)||food,recipe_details:recipe||null};
+  $("food-preview").classList.remove("hidden");$("food-preview-name").textContent=currentFoodEstimate.food_name+" · "+(portionLabel||grams.toFixed(1)+" g")+" ("+grams.toFixed(1)+" g)";
   $("food-preview-cal").textContent=Number(detail.calories).toFixed(1)+" kcal";$("food-preview-pro").textContent=Number(detail.protein_g).toFixed(1)+" g";
   $("food-preview-carb").textContent=Number(detail.carbs_g).toFixed(1)+" g";$("food-preview-fat").textContent=Number(detail.fat_g).toFixed(1)+" g";
   $("food-preview-fibre").textContent=detail.fibre_g==null?"Not reported":Number(detail.fibre_g).toFixed(1)+" g";
@@ -110,7 +125,7 @@ async function calculateFood(){
     try{
      $("food-note").textContent="Updating nutrition…";$("save-food-button").disabled=true;
      const changed=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text:food+" "+grams.toFixed(1)+" g",fdc_id:selected.fdc_id,recipe_details:recipe,cooked_weight_g:recipe?(Number($("food-cooked-weight").value)||null):null})});
-     currentFoodEstimate={...changed,quantity_g:grams,food_name:changed.food_name||selected.description,recipe_details:recipe||null};
+     currentFoodEstimate={...changed,quantity_g:grams,portion_label:portionLabel,food_name:changed.food_name||selected.description,recipe_details:recipe||null};
      $("food-preview-name").textContent=currentFoodEstimate.food_name+" · "+grams.toFixed(1)+" g";
      $("food-preview-cal").textContent=Number(changed.calories).toFixed(1)+" kcal";$("food-preview-pro").textContent=Number(changed.protein_g).toFixed(1)+" g";
      $("food-preview-carb").textContent=Number(changed.carbs_g).toFixed(1)+" g";$("food-preview-fat").textContent=Number(changed.fat_g).toFixed(1)+" g";
@@ -134,9 +149,9 @@ $("food-form").onsubmit=async e=>{
  if(!currentFoodEstimate){await calculateFood();return;}
  try{
   const out=currentFoodEstimate;
-  await api("/api/foods",{method:"POST",body:JSON.stringify({food_name:out.food_name,quantity_g:out.quantity_g,calories:out.calories,protein_g:out.protein_g,carbs_g:out.carbs_g,fat_g:out.fat_g,fibre_g:out.fibre_g||0})});
+  await api("/api/foods",{method:"POST",body:JSON.stringify({food_name:out.food_name,quantity_g:out.quantity_g,calories:out.calories,protein_g:out.protein_g,carbs_g:out.carbs_g,fat_g:out.fat_g,fibre_g:out.fibre_g||0,portion_label:out.portion_label||null})});
   $("food-note").textContent="✓ Added to today's food log.";
-  $("food-form").reset();$("food-preview").classList.add("hidden");$("cup-fraction-label").classList.add("hidden");$("save-food-button").disabled=true;currentFoodEstimate=null;
+  $("food-form").reset();$("food-preview").classList.add("hidden");$("cup-fraction-label").classList.add("hidden");$("count-unit-label").classList.add("hidden");$("save-food-button").disabled=true;currentFoodEstimate=null;
   await loadDashboard();
  }catch(err){$("food-note").textContent=err.message;}
 };
