@@ -32,6 +32,7 @@ class FoodLog(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     food_name: Mapped[str] = mapped_column(String(180))
     quantity_g: Mapped[float] = mapped_column(Float)
+    portion_label: Mapped[str | None] = mapped_column(String(80), nullable=True)
     calories: Mapped[float] = mapped_column(Float)
     protein_g: Mapped[float] = mapped_column(Float, default=0)
     carbs_g: Mapped[float] = mapped_column(Float, default=0)
