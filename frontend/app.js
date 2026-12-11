@@ -67,6 +67,8 @@ function appendChat(role,content){
 }
 let activeConversationId=null;
 let faqConversationId=null;
+let mainSending=false;
+let faqSending=false;
 const MAIN_CHAT_KEY="macrofit_main_chat_id";
 const FAQ_CHAT_KEY="macrofit_faq_chat_id";
 async function initializeConversations(){
@@ -119,10 +121,11 @@ async function loadFaqHistory(){
 }
 $("unified-ai-form").onsubmit=async e=>{
   e.preventDefault();
-  const button=e.submitter;
+  const button=e.submitter||$("unified-ai-form").querySelector('button[type="submit"]');
   const field=$("unified-message");
   const message=field.value.trim();
-  if(!message)return;
+  if(!message||mainSending)return;
+  mainSending=true;
   button.disabled=true; button.textContent="…";
   appendChat("user",message);
   field.value="";
@@ -136,7 +139,7 @@ $("unified-ai-form").onsubmit=async e=>{
       appendChat("assistant",result.summary||"I've prepared a log for you to review below.");
     }
   }catch(err){appendChat("assistant","I couldn't complete that just now: "+err.message);}
-  finally{button.disabled=false;button.textContent="↑"; field.focus();}
+  finally{mainSending=false;button.disabled=false;button.textContent="↑"; field.focus();}
 };
 async function quickLog(category,summary,data){
   const out=await api("/api/ai/confirm",{method:"POST",body:JSON.stringify({category,summary,data})});
@@ -200,7 +203,7 @@ async function loadHistory(reset=false){
 $("history-refresh")?.addEventListener("click",()=>loadHistory(true));
 $("history-more")?.addEventListener("click",()=>loadHistory(false));
 
-$("unified-message")?.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("unified-ai-form").requestSubmit();}});
+$("unified-message")?.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("unified-ai-form").requestSubmit($("unified-ai-form").querySelector('button[type="submit"]'));}});
 
 let activeTrainSession=null, trainWatchId=null, trainTimerId=null, trainRoute=[], trainExercises=[];
 function trainElapsed(){return activeTrainSession?Math.max(0,Math.floor((Date.now()-new Date(activeTrainSession.started_at+"Z").getTime())/1000)):0;}
@@ -264,15 +267,13 @@ if(composerField){
     composerField.style.height="auto";
     composerField.style.height=Math.min(composerField.scrollHeight,160)+"px";
   });
-  composerField.addEventListener("keydown",event=>{
-    if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("unified-ai-form").requestSubmit();}
-  });
 }
 
 $("faq-ai-form")?.addEventListener("submit",async e=>{
   e.preventDefault();
-  const field=$("faq-message"),button=e.submitter,message=field.value.trim();
-  if(!message||!faqConversationId)return;
+  const field=$("faq-message"),button=e.submitter||$("faq-ai-form").querySelector('button[type="submit"]'),message=field.value.trim();
+  if(!message||!faqConversationId||faqSending)return;
+  faqSending=true;
   button.disabled=true;button.textContent="…";appendFaqMessage("user",message);field.value="";
   try{
     const answer=await api("/api/coach?conversation_id="+encodeURIComponent(faqConversationId),{
@@ -281,6 +282,6 @@ $("faq-ai-form")?.addEventListener("submit",async e=>{
     });
     appendFaqMessage("assistant",answer.reply);
   }catch(err){appendFaqMessage("assistant","I couldn't answer that just now: "+err.message);}
-  finally{button.disabled=false;button.textContent="↑";field.focus();}
+  finally{faqSending=false;button.disabled=false;button.textContent="↑";field.focus();}
 });
-$("faq-message")?.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("faq-ai-form").requestSubmit();}});
+$("faq-message")?.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("faq-ai-form").requestSubmit($("faq-ai-form").querySelector('button[type="submit"]'));}});
