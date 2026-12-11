@@ -69,8 +69,8 @@ def coach_reply(message: str, profile: dict | None = None, history: list[dict] |
                 api_key=settings.gemini_api_key,
                 base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
                 # Retry transient provider/network failures such as HTTP 503.
-                max_retries=5,
-                timeout=60.0
+                max_retries=2,
+                timeout=35.0
             )
             result = client.chat.completions.create(
                 model=settings.gemini_model,
