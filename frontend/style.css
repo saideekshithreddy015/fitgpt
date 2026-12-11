@@ -317,3 +317,5 @@ body.sidebar-collapsed .chat-history-label,body.sidebar-collapsed .conversation-
 
 /* Clear, date-stamped food log */
 .food-day-panel{max-width:900px}.food-day-panel .section-heading{margin-bottom:4px}.food-day-total{padding:12px 14px;margin:10px 0 6px;background:#101a2b;border:1px solid #293751;border-radius:10px;color:#8ee4c2;font-weight:650;line-height:1.6}.food-log-entry{padding:13px 0;border-bottom:1px solid #293751}.food-log-entry:last-child{border-bottom:0}.food-log-entry-top{display:flex;justify-content:space-between;align-items:center;gap:12px;color:#e8eef8}.food-log-entry-top strong{font-size:14px}.food-log-entry-top b{white-space:nowrap;color:#8ee4c2}.food-log-entry-meta{margin-top:6px;color:#94a3b8;font-size:12px;line-height:1.6}
+
+#count-unit-label input{margin-top:7px}
