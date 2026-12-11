@@ -125,8 +125,9 @@
         <label>Food name<input id="food-text" placeholder="e.g. cooked white rice, paneer, grilled chicken" required></label>
         <div class="form-grid food-quantity-grid">
           <label>Amount (grams)<input id="food-amount" type="number" value="100" min="0.01" step="any" required></label>
-          <label>Unit<select id="food-unit"><option value="g">Grams (g)</option><option value="lb">Pounds (lb)</option><option value="cup">Cup measure</option></select></label>
+          <label>Unit<select id="food-unit"><option value="g">Grams (g)</option><option value="lb">Pounds (lb)</option><option value="cup">Cup measure</option><option value="count">Pieces / count</option></select></label>
           <label id="cup-fraction-label" class="hidden">Cup size<select id="cup-fraction"><option value="0.25">¼ cup</option><option value="0.5">½ cup</option><option value="0.75">¾ cup</option><option value="1" selected>1 cup</option></select></label>
+          <label id="count-unit-label" class="hidden">Piece type<input id="count-unit-name" type="text" placeholder="e.g. slice, egg, piece"></label>
         </div>
         <details class="recipe-details" id="recipe-details"><summary>Optional recipe details <span>Never required</span></summary><p class="muted">For homemade dishes, add ingredients and amounts if you know them. You can leave this blank.</p><label>Ingredients with weights<textarea id="food-recipe" rows="3" placeholder="e.g. 150 g paneer, 10 g oil, 50 g tomato, 30 g onion"></textarea></label><label>Final cooked dish weight (g)<input id="food-cooked-weight" type="number" min="1" step="any" placeholder="e.g. 300"></label></details>
         <button type="button" id="estimate-food" class="secondary">Calculate nutrition</button><div id="food-search-results" class="food-search-results hidden" aria-live="polite"></div>
