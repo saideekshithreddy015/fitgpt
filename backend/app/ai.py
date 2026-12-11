@@ -80,7 +80,8 @@ def coach_reply(message: str, profile: dict | None = None, history: list[dict] |
                 return answer
         except Exception as exc:
             # Never log credentials or request headers; keep enough detail to diagnose provider failures.
-            logger.warning("Gemini chat request failed (%s)", type(exc).__name__)
+            error_detail = str(exc).replace(settings.gemini_api_key or "", "[REDACTED]")[:600]
+            logger.error("Gemini chat request failed (%s): %s", type(exc).__name__, error_detail)
     else:
         logger.warning("Gemini chat is not configured: GEMINI_API_KEY is missing")
 
