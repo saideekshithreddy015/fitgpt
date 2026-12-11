@@ -27,6 +27,7 @@ class ProfileIn(BaseModel):
 class FoodIn(BaseModel):
     food_name: str = Field(min_length=1, max_length=180)
     quantity_g: float = Field(gt=0, le=5000)
+    portion_label: str | None = Field(default=None, max_length=80)
     calories: float = Field(ge=0, le=10000)
     protein_g: float = Field(ge=0, le=500)
     carbs_g: float = Field(ge=0, le=1000)
