@@ -141,6 +141,13 @@ def estimate_food(payload: dict, user: User = Depends(current_user)):
     requested_portion = float(portion_match.group(1)) if portion_match else float(payload.get("quantity_g") or 100)
     if requested_portion <= 0 or requested_portion > 100000:
         raise HTTPException(400, "Enter a valid portion weight.")
+    recipe_details = str(payload.get("recipe_details", "") or "").strip()
+    if recipe_details and not payload.get("fdc_id"):
+        recipe_result = estimate_recipe_portion(recipe_details, requested_portion,
+            float(payload.get("cooked_weight_g")) if payload.get("cooked_weight_g") not in (None, "") else None)
+        if recipe_result:
+            recipe_result["food_name"] = text_value.split(str(requested_portion))[0].strip() or "Homemade recipe"
+            return recipe_result
     fdc_id = payload.get("fdc_id")
     if fdc_id:
         if not settings.usda_fdc_api_key:
@@ -164,7 +171,8 @@ def estimate_food(payload: dict, user: User = Depends(current_user)):
             except (TypeError, ValueError):
                 continue
         macro_ids = {"calories":1008, "protein_g":1003, "carbs_g":1005, "fat_g":1004, "fibre_g":1079}
-        missing = [key for key, nid in macro_ids.items() if nid not in nutrients]
+        required_macro_ids = {key: nid for key, nid in macro_ids.items() if key != "fibre_g"}
+        missing = [key for key, nid in required_macro_ids.items() if nid not in nutrients]
         if missing:
             raise HTTPException(422, "This USDA match is missing core nutrition values. Please choose another result.")
         factor = requested_portion / 100.0
@@ -174,12 +182,12 @@ def estimate_food(payload: dict, user: User = Depends(current_user)):
             "vitamin_b12_ug":1178, "thiamin_mg":1165, "riboflavin_mg":1166, "niacin_mg":1167, "folate_ug":1177}
         micros = {name: round(nutrients[nid] * factor, 2) for name, nid in micro_ids.items() if nid in nutrients}
         return {"food_name": str(food.get("description") or text_value)[:180], "quantity_g": requested_portion,
-            **{key: round(nutrients[nid] * factor, 1) for key, nid in macro_ids.items()},
+            **{key: round(nutrients[nid] * factor, 1) if nid in nutrients else 0 for key, nid in macro_ids.items()},
             "micronutrients": micros, "source": "USDA FoodData Central",
             "basis": "USDA nutrient values per 100 g, scaled to your entered portion",
             "data_type": food.get("dataType"), "fdc_id": food.get("fdcId"),
             "needs_confirmation": True,
-            "note": "Values are scaled from the selected USDA food record. Confirm that the preparation and food description match what you ate."}
+            "note": "Values are scaled from the selected USDA food record. Confirm that the preparation and food description match what you ate." + (" Fibre is not reported for this record." if 1079 not in nutrients else "")}
     recipe_details = str(payload.get("recipe_details", "") or "").strip()
     if recipe_details:
         recipe_result = estimate_recipe_portion(recipe_details, requested_portion,
