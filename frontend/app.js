@@ -17,8 +17,62 @@ $("google-login").onclick=()=>{window.location.assign("/api/auth/google");};
 $("logout").onclick=()=>{token=null;localStorage.removeItem("fitgpt_token");showApp(false);};
 async function loadDashboard(){const [me,profile,foods,workouts,dash]=await Promise.all([api("/api/users/me"),api("/api/profile"),api("/api/foods/today"),api("/api/workouts"),api("/api/dashboard")]);showApp(true);$("welcome-name").textContent=me.name;$("today").textContent=new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});const t=dash.targets||{};const n=foods.totals||{};$("stats").innerHTML=[["Calories",`${n.calories||0} kcal`,t.calorie_target?`Target ${t.calorie_target}`:"Add profile"],["Protein",`${n.protein_g||0} g`,t.protein_target_g?`Target ${t.protein_target_g} g`:"Add profile"],["BMI",t.bmi??"—","Estimate"],["BMR",t.bmr?`${t.bmr} kcal`:"—","Daily resting estimate"]].map(x=>`<div class="stat"><small>${x[0]}</small><strong>${x[1]}</strong><small>${x[2]}</small></div>`).join("");$("food-list").innerHTML=foods.entries.length?foods.entries.map(f=>`<div class="list-item"><span>${f.food_name} · ${f.quantity_g} g</span><b>${f.calories} kcal</b></div>`).join(""):"<p class='muted'>No food logged today yet.</p>";$("workout-list").innerHTML=workouts.length?workouts.slice(0,8).map(w=>`<div class="list-item"><span>${w.activity} · ${w.duration_min} min</span><b>${w.calories_burned} kcal</b></div>`).join(""):"<p class='muted'>No workouts logged yet.</p>";if(profile.profile){const p=profile.profile;$("age").value=p.age;$("sex").value=p.sex;$("height").value=p.height_cm;$("weight").value=p.weight_kg;$("activity").value=p.activity_level;$("goal").value=p.goal;}await refreshDailyLogs();}
 $("profile-form").onsubmit=async e=>{e.preventDefault();try{const data={age:+$("age").value,sex:$("sex").value,height_cm:+$("height").value,weight_kg:+$("weight").value,activity_level:$("activity").value,goal:$("goal").value};const out=await api("/api/profile",{method:"PUT",body:JSON.stringify(data)});$("profile-message").textContent=`Saved. Estimated maintenance: ${out.targets.tdee} kcal/day.`;await loadDashboard();}catch(err){$("profile-message").textContent=err.message;}};
-$("estimate-food").onclick=async()=>{try{const out=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text:$("food-text").value})});$("food-note").textContent=out.note||"Review this estimate before saving.";if(out.calories!==undefined){$("food-qty").value=out.quantity_g;$("food-cal").value=out.calories;$("food-pro").value=out.protein_g;$("food-carb").value=out.carbs_g;$("food-fat").value=out.fat_g;$("food-fibre").value=out.fibre_g;}}catch(err){$("food-note").textContent=err.message;}};
-$("food-form").onsubmit=async e=>{e.preventDefault();try{await api("/api/foods",{method:"POST",body:JSON.stringify({food_name:$("food-text").value,quantity_g:+$("food-qty").value,calories:+$("food-cal").value,protein_g:+$("food-pro").value,carbs_g:+$("food-carb").value,fat_g:+$("food-fat").value,fibre_g:+$("food-fibre").value})});$("food-note").textContent="Food saved.";await loadDashboard();}catch(err){$("food-note").textContent=err.message;}};
+let currentFoodEstimate=null;
+function foodQuantityInGrams(){
+ const amount=Number($("food-amount").value),unit=$("food-unit").value,food=$("food-text").value.toLowerCase();
+ if(!Number.isFinite(amount)||amount<=0)throw new Error("Enter a valid food quantity.");
+ if(unit==="g")return amount;
+ if(unit==="lb")return amount*453.59237;
+ const cupFactor=Number($("cup-fraction").value);
+ // Household cup weights are food-dependent approximations; user can switch to grams for precision.
+ let gramsPerCup=120;
+ if(/rice/.test(food))gramsPerCup=/cooked|boiled/.test(food)?158:185;
+ else if(/chicken|meat|fish/.test(food))gramsPerCup=140;
+ else if(/paneer|cheese/.test(food))gramsPerCup=150;
+ else if(/milk|water|juice/.test(food))gramsPerCup=240;
+ else if(/oat/.test(food))gramsPerCup=80;
+ else if(/dal|lentil|beans/.test(food))gramsPerCup=190;
+ return gramsPerCup*cupFactor;
+}
+$("food-unit").addEventListener("change",()=>{$("cup-fraction-label").classList.toggle("hidden",$("food-unit").value!=="cup");currentFoodEstimate=null;$("save-food-button").disabled=true;});
+document.querySelectorAll('input[name="food-mode"]').forEach(el=>el.addEventListener("change",()=>{$("recipe-details").open=el.value==="recipe"&&el.checked;currentFoodEstimate=null;$("save-food-button").disabled=true;}));
+$("food-text").addEventListener("input",()=>{currentFoodEstimate=null;$("save-food-button").disabled=true;});
+$("food-amount").addEventListener("input",()=>{currentFoodEstimate=null;$("save-food-button").disabled=true;});
+$("estimate-food").onclick=async()=>{
+ try{
+  const grams=foodQuantityInGrams(),food=$("food-text").value.trim();
+  if(!food)throw new Error("Enter a food name first.");
+  const recipe=$("food-recipe").value.trim();
+  const mode=document.querySelector('input[name="food-mode"]:checked').value;
+  const text=food+" "+grams.toFixed(1)+" g";
+  const out=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text,recipe_details:mode==="recipe"?recipe:""})});
+  if(out.calories===undefined)throw new Error(out.note||"No reliable nutrition match. Try a more specific food name or enter values manually.");
+  currentFoodEstimate={...out,quantity_g:grams,food_name:food,recipe_details:recipe||null};
+  $("food-preview").classList.remove("hidden");
+  $("food-preview-name").textContent=food+" · "+grams.toFixed(1)+" g";
+  $("food-preview-cal").textContent=Number(out.calories).toFixed(1)+" kcal";
+  $("food-preview-pro").textContent=Number(out.protein_g).toFixed(1)+" g";
+  $("food-preview-carb").textContent=Number(out.carbs_g).toFixed(1)+" g";
+  $("food-preview-fat").textContent=Number(out.fat_g).toFixed(1)+" g";
+  $("food-preview-fibre").textContent=Number(out.fibre_g||0).toFixed(1)+" g";
+  const micros=out.micronutrients||{};
+  const microNames=Object.keys(micros);
+  $("food-micros-list").innerHTML=microNames.length?microNames.map(k=>'<span class="micro-chip">'+escapeHtml(k.replaceAll("_"," ")) +': '+escapeHtml(micros[k])+'</span>').join(""):"<p class='muted'>Micronutrient values are not available for this food match yet.</p>";
+  $("food-note").textContent=(out.note||out.basis||"Estimate ready for review.")+" Source: "+(out.source||"reference estimate")+". Values are estimates, not laboratory measurements.";
+  $("save-food-button").disabled=false;
+ }catch(err){$("food-note").textContent=err.message;$("save-food-button").disabled=true;}
+};
+$("food-form").onsubmit=async e=>{
+ e.preventDefault();
+ if(!currentFoodEstimate){$("food-note").textContent="Calculate and review the food first.";return;}
+ try{
+  const out=currentFoodEstimate;
+  await api("/api/foods",{method:"POST",body:JSON.stringify({food_name:out.food_name,quantity_g:out.quantity_g,calories:out.calories,protein_g:out.protein_g,carbs_g:out.carbs_g,fat_g:out.fat_g,fibre_g:out.fibre_g||0})});
+  $("food-note").textContent="✓ Added to today's food log.";
+  $("food-form").reset();$("food-preview").classList.add("hidden");$("cup-fraction-label").classList.add("hidden");$("save-food-button").disabled=true;currentFoodEstimate=null;
+  await loadDashboard();
+ }catch(err){$("food-note").textContent=err.message;}
+};
 $("workout-form").onsubmit=async e=>{e.preventDefault();try{const out=await api("/api/workouts",{method:"POST",body:JSON.stringify({activity:$("workout-name").value,duration_min:+$("workout-duration").value,intensity:$("workout-intensity").value})});$("workout-message").textContent=`Saved. Estimated ${out.calories_burned} kcal burned.`;await loadDashboard();}catch(err){$("workout-message").textContent=err.message;}};
 if(token)loadDashboard().then(()=>showPage("dashboard")).catch(()=>{token=null;localStorage.removeItem("fitgpt_token");showApp(false);});else showApp(false);
 
