@@ -129,7 +129,7 @@
           <label id="cup-fraction-label" class="hidden">Cup size<select id="cup-fraction"><option value="0.25">¼ cup</option><option value="0.5">½ cup</option><option value="0.75">¾ cup</option><option value="1" selected>1 cup</option></select></label>
         </div>
         <details class="recipe-details" id="recipe-details"><summary>Optional recipe details <span>Never required</span></summary><p class="muted">For homemade dishes, add ingredients and amounts if you know them. You can leave this blank.</p><label>Ingredients with weights<textarea id="food-recipe" rows="3" placeholder="e.g. 150 g paneer, 10 g oil, 50 g tomato, 30 g onion"></textarea></label><label>Final cooked dish weight (g)<input id="food-cooked-weight" type="number" min="1" step="any" placeholder="e.g. 300"></label></details>
-        <button type="button" id="estimate-food" class="secondary">Calculate nutrition</button>
+        <button type="button" id="estimate-food" class="secondary">Search food database</button><div id="food-search-results" class="food-search-results hidden" aria-live="polite"></div>
         <div id="food-preview" class="food-preview hidden" aria-live="polite">
           <div class="food-preview-title"><div><small>YOUR PORTION</small><h3 id="food-preview-name">Food nutrition</h3></div><strong id="food-preview-cal">— kcal</strong></div>
           <div class="food-macro-grid"><div><small>Protein</small><b id="food-preview-pro">—</b></div><div><small>Carbs</small><b id="food-preview-carb">—</b></div><div><small>Fat</small><b id="food-preview-fat">—</b></div><div><small>Fibre</small><b id="food-preview-fibre">—</b></div></div>
