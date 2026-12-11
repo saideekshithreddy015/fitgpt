@@ -55,15 +55,21 @@ function scoreFoodMatch(query, match){
 }
 async function calculateFood(){
  try{
-  const food=$("food-text").value.trim();if(!food)throw new Error("Enter a food name first.");
-  const grams=foodQuantityInGrams(),recipe=$("food-recipe").value.trim();
+  const rawFood=$("food-text").value.trim();if(!rawFood)throw new Error("Enter a food name first.");
+  const leading=rawFood.match(/^([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|grams?)\\s+(?:of\\s+)?(.+)$/i);
+  const trailing=rawFood.match(/^(.+?)\\s+([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|grams?)$/i);
+  let food=rawFood, grams=foodQuantityInGrams();
+  if(leading){food=leading[3].trim();grams=Number(leading[1])*(leading[2].toLowerCase()==="kg"?1000:1);}
+  else if(trailing){food=trailing[1].trim();grams=Number(trailing[2])*(trailing[3].toLowerCase()==="kg"?1000:1);}
+  if(!food)throw new Error("Enter a food name after the quantity.");
+  const recipe=$("food-recipe").value.trim();
   $("estimate-food").disabled=true;$("estimate-food").textContent="Calculating…";$("food-note").textContent="Finding the closest food match and calculating your portion…";
   $("food-search-results").classList.add("hidden");$("food-search-results").innerHTML="";
   $("food-preview").classList.add("hidden");$("save-food-button").disabled=true;currentFoodEstimate=null;
   let detail, match=null, matches=[];
   try{
    const found=await api("/api/foods/search?q="+encodeURIComponent(food));matches=found.foods||[];
-  }catch(searchErr){if(!recipe)throw searchErr;}
+  }catch(searchErr){$("food-note").textContent="USDA is unavailable; trying MacroFit reference foods…";}
   if(matches.length){
    matches.sort((a,b)=>scoreFoodMatch(food,b)-scoreFoodMatch(food,a));
    match=matches[0];
