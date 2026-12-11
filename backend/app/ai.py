@@ -7,11 +7,33 @@ logger = logging.getLogger(__name__)
 
 FOODS = {
     "cooked rice": {"calories": 130, "protein_g": 2.7, "carbs_g": 28.2, "fat_g": 0.3, "fibre_g": 0.4},
+    "raw rice": {"calories": 365, "protein_g": 7.1, "carbs_g": 80, "fat_g": 0.7, "fibre_g": 1.3},
     "boiled egg": {"calories": 155, "protein_g": 13, "carbs_g": 1.1, "fat_g": 11, "fibre_g": 0},
     "banana": {"calories": 89, "protein_g": 1.1, "carbs_g": 22.8, "fat_g": 0.3, "fibre_g": 2.6},
+    "apple": {"calories": 52, "protein_g": 0.3, "carbs_g": 13.8, "fat_g": 0.2, "fibre_g": 2.4},
     "chicken breast": {"calories": 165, "protein_g": 31, "carbs_g": 0, "fat_g": 3.6, "fibre_g": 0},
+    "paneer curry": {"calories": 190, "protein_g": 9.5, "carbs_g": 7, "fat_g": 14, "fibre_g": 1.2},
     "paneer": {"calories": 265, "protein_g": 18.3, "carbs_g": 1.2, "fat_g": 20.8, "fibre_g": 0},
     "whole milk": {"calories": 61, "protein_g": 3.2, "carbs_g": 4.8, "fat_g": 3.3, "fibre_g": 0},
+    "rolled oats": {"calories": 389, "protein_g": 16.9, "carbs_g": 66.3, "fat_g": 6.9, "fibre_g": 10.6},
+    "cooked dal": {"calories": 116, "protein_g": 9, "carbs_g": 20, "fat_g": 0.4, "fibre_g": 7.9},
+    "chapati": {"calories": 297, "protein_g": 9.8, "carbs_g": 46.1, "fat_g": 7.5, "fibre_g": 7.2},
+    "idli": {"calories": 58, "protein_g": 2, "carbs_g": 12, "fat_g": 0.4, "fibre_g": 0.8},
+    "plain dosa": {"calories": 168, "protein_g": 4, "carbs_g": 29, "fat_g": 3.7, "fibre_g": 1.2},
+    "boiled potato": {"calories": 87, "protein_g": 1.9, "carbs_g": 20.1, "fat_g": 0.1, "fibre_g": 1.8},
+    "boiled sweet potato": {"calories": 76, "protein_g": 1.4, "carbs_g": 17.7, "fat_g": 0.1, "fibre_g": 2.5},
+}
+FOOD_ALIASES = {
+    "rice": "cooked rice", "white rice": "cooked rice", "plain rice": "cooked rice",
+    "steamed rice": "cooked rice", "boiled rice": "cooked rice",
+    "egg": "boiled egg", "eggs": "boiled egg", "boiled eggs": "boiled egg",
+    "grilled chicken": "chicken breast", "chicken breast grilled": "chicken breast",
+    "milk": "whole milk", "full cream milk": "whole milk",
+    "oats": "rolled oats", "oatmeal": "rolled oats",
+    "dal": "cooked dal", "lentils": "cooked dal",
+    "roti": "chapati", "wheat roti": "chapati",
+    "dosa": "plain dosa", "sweet potato": "boiled sweet potato",
+    "potato": "boiled potato",
 }
 
 def food_nutrition_for_quantity(food_name: str, quantity_g: float):
@@ -24,16 +46,27 @@ def food_nutrition_for_quantity(food_name: str, quantity_g: float):
         **{name: round(value * factor, 1) for name, value in FOODS[key].items()}}
 
 def parse_food_estimate(text: str):
-    low = text.lower()
+    low = text.lower().strip()
     quantity = re.search(r"(\d+(?:\.\d+)?)\s*(?:g|grams?)\b", low)
     grams = float(quantity.group(1)) if quantity else 100.0
-    for name in FOODS:
-        if name in low:
-            values = food_nutrition_for_quantity(name, grams)
-            return {**values, "basis": "scaled from per-100 g reference", "needs_confirmation": True,
-                "note": "Approximate reference values; confirm the actual portion and preparation."}
+    name = next((item for item in sorted(FOODS, key=len, reverse=True) if item in low), None)
+    alias_used = None
+    if not name:
+        alias_used = next((alias for alias in sorted(FOOD_ALIASES, key=len, reverse=True)
+                           if re.search(r"\b" + re.escape(alias) + r"\b", low)), None)
+        name = FOOD_ALIASES.get(alias_used) if alias_used else None
+    if name:
+        values = food_nutrition_for_quantity(name, grams)
+        assumption = ""
+        if alias_used == "rice":
+            assumption = " 'Rice' is assumed to mean cooked plain rice; use 'raw rice' if weighed before cooking."
+        elif alias_used in ("egg", "eggs", "boiled eggs"):
+            assumption = " 'Egg' is assumed to mean boiled whole egg."
+        return {**values, "basis": "scaled from per-100 g reference", "source": "MacroFit reference database",
+            "needs_confirmation": True,
+            "note": "Approximate reference values; actual recipe, oil and preparation can change the result." + assumption}
     return {"food_name": text[:180], "needs_confirmation": True,
-        "note": "No reliable matching food entry. Enter nutrition values from a label or trusted source before saving."}
+        "note": "No reliable matching food entry yet. Try a more specific food name, or add optional recipe details for a homemade dish."}
 
 def coach_reply(message: str, profile: dict | None = None, history: list[dict] | None = None,
                 context: dict | None = None):
