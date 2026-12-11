@@ -132,8 +132,9 @@ $("unified-ai-form").onsubmit=async e=>{
   try{
     const result=await api("/api/ai/interpret",{method:"POST",body:JSON.stringify({message,conversation_id:activeConversationId})});
     if(result.category==="note"||result.category==="unknown"){
-      const answer=await api("/api/coach?conversation_id="+encodeURIComponent(activeConversationId),{method:"POST",body:JSON.stringify({message})});
-      appendChat("assistant",answer.reply);
+      appendChat("assistant",result.summary||"I couldn't identify that log yet.");
+      if(result.questions?.length) appendChat("assistant",result.questions.join(" "));
+      await loadCoachHistory();
     }else{
       renderAiPreview(result);
       appendChat("assistant",result.summary||"I've prepared a log for you to review below.");
