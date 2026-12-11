@@ -105,18 +105,85 @@ def save_profile(data: ProfileIn, user: User = Depends(current_user), db: Sessio
     db.commit()
     return {"profile": data.model_dump(), "targets": calculate_energy(data.age,data.sex,data.height_cm,data.weight_kg,data.activity_level,data.goal)}
 
+@app.get("/api/foods/search")
+def search_foods(q: str, user: User = Depends(current_user)):
+    query = str(q or "").strip()[:120]
+    if len(query) < 2:
+        raise HTTPException(400, "Enter at least 2 letters to search.")
+    if not settings.usda_fdc_api_key:
+        raise HTTPException(503, "USDA nutrition search is not configured. Add USDA_FDC_API_KEY in Render.")
+    params = urllib.parse.urlencode({"api_key": settings.usda_fdc_api_key, "query": query, "pageSize": 12,
+        "pageNumber": 1, "dataType": ["Foundation", "SR Legacy", "Survey (FNDDS)", "Branded"]}, doseq=True)
+    request = urllib.request.Request("https://api.nal.usda.gov/fdc/v1/foods/search?" + params,
+        headers={"User-Agent": "MacroFit/1.0 (nutrition search)"})
+    try:
+        with urllib.request.urlopen(request, timeout=12) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        logger.warning("USDA food search failed (%s)", type(exc).__name__)
+        raise HTTPException(502, "USDA food search is temporarily unavailable. Please try again.")
+    foods = []
+    for item in result.get("foods") or []:
+        foods.append({"fdc_id": item.get("fdcId"), "description": str(item.get("description") or "")[:180],
+            "data_type": item.get("dataType") or "", "brand_owner": str(item.get("brandOwner") or "")[:100],
+            "food_category": str(item.get("foodCategory") or "")[:100],
+            "food_portions": [{"amount": p.get("amount"), "modifier": p.get("modifier") or "",
+                "gram_weight": p.get("gramWeight"), "unit": (p.get("measureUnit") or {}).get("name") or ""}
+                for p in (item.get("foodPortions") or [])[:8] if p.get("gramWeight")]})
+    return {"query": query, "source": "USDA FoodData Central", "foods": foods}
+
 @app.post("/api/foods/estimate")
 def estimate_food(payload: dict, user: User = Depends(current_user)):
     text_value = str(payload.get("text", "")).strip()
-    if not text_value:
-        raise HTTPException(400, "Enter a food description")
-    recipe_details = str(payload.get("recipe_details", "") or "").strip()
+    if not text_value and not payload.get("fdc_id"):
+        raise HTTPException(400, "Choose a food and enter a portion.")
     portion_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:g|grams?)\b", text_value, re.I)
-    requested_portion = float(portion_match.group(1)) if portion_match else 100.0
-    cooked_weight = payload.get("cooked_weight_g")
+    requested_portion = float(portion_match.group(1)) if portion_match else float(payload.get("quantity_g") or 100)
+    if requested_portion <= 0 or requested_portion > 100000:
+        raise HTTPException(400, "Enter a valid portion weight.")
+    fdc_id = payload.get("fdc_id")
+    if fdc_id:
+        if not settings.usda_fdc_api_key:
+            raise HTTPException(503, "USDA nutrition search is not configured.")
+        if not str(fdc_id).isdigit():
+            raise HTTPException(400, "Invalid USDA food selection.")
+        url = "https://api.nal.usda.gov/fdc/v1/food/" + str(fdc_id) + "?" + urllib.parse.urlencode({"api_key": settings.usda_fdc_api_key})
+        request = urllib.request.Request(url, headers={"User-Agent": "MacroFit/1.0 (nutrition details)"})
+        try:
+            with urllib.request.urlopen(request, timeout=12) as response:
+                food = json.loads(response.read().decode("utf-8"))
+        except Exception as exc:
+            logger.warning("USDA food details failed (%s)", type(exc).__name__)
+            raise HTTPException(502, "Could not retrieve nutrition details for that food. Please select another match.")
+        nutrients = {}
+        for item in food.get("foodNutrients") or []:
+            nutrient = item.get("nutrient") or {}
+            try:
+                if nutrient.get("id") is not None and item.get("amount") is not None:
+                    nutrients[int(nutrient["id"])] = float(item["amount"])
+            except (TypeError, ValueError):
+                continue
+        macro_ids = {"calories":1008, "protein_g":1003, "carbs_g":1005, "fat_g":1004, "fibre_g":1079}
+        missing = [key for key, nid in macro_ids.items() if nid not in nutrients]
+        if missing:
+            raise HTTPException(422, "This USDA match is missing core nutrition values. Please choose another result.")
+        factor = requested_portion / 100.0
+        micro_ids = {"calcium_mg":1087, "iron_mg":1089, "magnesium_mg":1090, "potassium_mg":1092,
+            "phosphorus_mg":1091, "sodium_mg":1093, "zinc_mg":1095, "vitamin_a_ug":1106,
+            "vitamin_c_mg":1162, "vitamin_d_ug":1114, "vitamin_e_mg":1109, "vitamin_b6_mg":1175,
+            "vitamin_b12_ug":1178, "thiamin_mg":1165, "riboflavin_mg":1166, "niacin_mg":1167, "folate_ug":1177}
+        micros = {name: round(nutrients[nid] * factor, 2) for name, nid in micro_ids.items() if nid in nutrients}
+        return {"food_name": str(food.get("description") or text_value)[:180], "quantity_g": requested_portion,
+            **{key: round(nutrients[nid] * factor, 1) for key, nid in macro_ids.items()},
+            "micronutrients": micros, "source": "USDA FoodData Central",
+            "basis": "USDA nutrient values per 100 g, scaled to your entered portion",
+            "data_type": food.get("dataType"), "fdc_id": food.get("fdcId"),
+            "needs_confirmation": True,
+            "note": "Values are scaled from the selected USDA food record. Confirm that the preparation and food description match what you ate."}
+    recipe_details = str(payload.get("recipe_details", "") or "").strip()
     if recipe_details:
         recipe_result = estimate_recipe_portion(recipe_details, requested_portion,
-            float(cooked_weight) if cooked_weight not in (None, "") else None)
+            float(payload.get("cooked_weight_g")) if payload.get("cooked_weight_g") not in (None, "") else None)
         if recipe_result:
             recipe_result["food_name"] = text_value.split(str(requested_portion))[0].strip() or "Homemade recipe"
             return recipe_result
@@ -124,43 +191,7 @@ def estimate_food(payload: dict, user: User = Depends(current_user)):
     if "calories" in local:
         local["source"] = "MacroFit reference database"
         return local
-    quantity_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:g|grams?)\b", text_value, re.I)
-    quantity_g = float(quantity_match.group(1)) if quantity_match else 100.0
-    query = re.sub(r"\b\d+(?:\.\d+)?\s*(?:g|grams?)\b", " ", text_value, flags=re.I).strip() or text_value
-    params = urllib.parse.urlencode({"search_terms": query, "search_simple": 1, "action": "process", "json": 1, "page_size": 6, "fields": "product_name,brands,nutriments,code"})
-    request = urllib.request.Request("https://world.openfoodfacts.org/cgi/search.pl?" + params, headers={"User-Agent": "MacroFit/1.0 (food nutrition lookup)"})
-    try:
-        with urllib.request.urlopen(request, timeout=5) as response:
-            result = json.loads(response.read().decode("utf-8"))
-        for product in result.get("products") or []:
-            n = product.get("nutriments") or {}
-            energy = n.get("energy-kcal_100g")
-            if energy is None and n.get("energy-kj_100g") is not None:
-                energy = float(n["energy-kj_100g"]) / 4.184
-            values = [energy, n.get("proteins_100g"), n.get("carbohydrates_100g"), n.get("fat_100g")]
-            if any(v is None for v in values):
-                continue
-            try:
-                per100 = {"calories": float(energy), "protein_g": float(n["proteins_100g"]), "carbs_g": float(n["carbohydrates_100g"]), "fat_g": float(n["fat_100g"]), "fibre_g": float(n.get("fiber_100g") or 0)}
-            except (TypeError, ValueError):
-                continue
-            factor = quantity_g / 100
-            return {"food_name": str(product.get("product_name") or query)[:180], "quantity_g": quantity_g,
-                    **{k: round(v * factor, 1) for k, v in per100.items()},
-                    "source": "Open Food Facts", "product_brand": str(product.get("brands") or "")[:120],
-                    "product_code": str(product.get("code") or "")[:40],
-                    "micronutrients": {label: round(float(n[key]) * factor, 2) for label, key in {
-                        "sodium_mg":"sodium_100g", "potassium_mg":"potassium_100g",
-                        "calcium_mg":"calcium_100g", "iron_mg":"iron_100g",
-                        "magnesium_mg":"magnesium_100g", "vitamin_a_ug":"vitamin-a_100g",
-                        "vitamin_c_mg":"vitamin-c_100g", "vitamin_d_ug":"vitamin-d_100g",
-                        "vitamin_b12_ug":"vitamin-b12_100g"
-                    }.items() if n.get(key) not in (None, "")},
-                    "basis": "Product label values scaled from per 100 g", "needs_confirmation": True,
-                    "note": "Possible packaged-food match found. Check product and portion; community-submitted label data may be incomplete."}
-    except Exception:
-        pass
-    local["note"] = "No reliable match found in MacroFit's reference data or Open Food Facts. Enter values from a product label or trusted source before saving."
+    local["note"] = "Search for the food and choose the closest USDA match before calculating."
     local["source"] = "No match"
     return {**local, "micronutrients": {}}
 
