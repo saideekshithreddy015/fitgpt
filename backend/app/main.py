@@ -118,6 +118,7 @@ def estimate_food(payload: dict, user: User = Depends(current_user)):
         recipe_result = estimate_recipe_portion(recipe_details, requested_portion,
             float(cooked_weight) if cooked_weight not in (None, "") else None)
         if recipe_result:
+            recipe_result["food_name"] = text_value.split(str(requested_portion))[0].strip() or "Homemade recipe"
             return recipe_result
     local = parse_food_estimate(text_value)
     if "calories" in local:
