@@ -210,7 +210,7 @@ def estimate_food(payload: dict, user: User = Depends(current_user)):
 def add_food(data: FoodIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     row = save_food_log(db, user.id, data.model_dump())
     db.commit(); db.refresh(row)
-    return {"id":row.id,"food_name":row.food_name,"quantity_g":row.quantity_g,"calories":row.calories,"protein_g":row.protein_g,"carbs_g":row.carbs_g,"fat_g":row.fat_g,"fibre_g":row.fibre_g,"logged_at":row.logged_at}
+    return {"id":row.id,"food_name":row.food_name,"quantity_g":row.quantity_g,"portion_label":row.portion_label,"calories":row.calories,"protein_g":row.protein_g,"carbs_g":row.carbs_g,"fat_g":row.fat_g,"fibre_g":row.fibre_g,"logged_at":row.logged_at}
 
 @app.get("/api/foods/today")
 def foods_today(user: User = Depends(current_user), db: Session = Depends(get_db)):
