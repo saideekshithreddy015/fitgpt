@@ -20,7 +20,7 @@ $("profile-form").onsubmit=async e=>{e.preventDefault();try{const data={age:+$("
 $("estimate-food").onclick=async()=>{try{const out=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text:$("food-text").value})});$("food-note").textContent=out.note||"Review this estimate before saving.";if(out.calories!==undefined){$("food-qty").value=out.quantity_g;$("food-cal").value=out.calories;$("food-pro").value=out.protein_g;$("food-carb").value=out.carbs_g;$("food-fat").value=out.fat_g;$("food-fibre").value=out.fibre_g;}}catch(err){$("food-note").textContent=err.message;}};
 $("food-form").onsubmit=async e=>{e.preventDefault();try{await api("/api/foods",{method:"POST",body:JSON.stringify({food_name:$("food-text").value,quantity_g:+$("food-qty").value,calories:+$("food-cal").value,protein_g:+$("food-pro").value,carbs_g:+$("food-carb").value,fat_g:+$("food-fat").value,fibre_g:+$("food-fibre").value})});$("food-note").textContent="Food saved.";await loadDashboard();}catch(err){$("food-note").textContent=err.message;}};
 $("workout-form").onsubmit=async e=>{e.preventDefault();try{const out=await api("/api/workouts",{method:"POST",body:JSON.stringify({activity:$("workout-name").value,duration_min:+$("workout-duration").value,intensity:$("workout-intensity").value})});$("workout-message").textContent=`Saved. Estimated ${out.calories_burned} kcal burned.`;await loadDashboard();}catch(err){$("workout-message").textContent=err.message;}};
-if(token)loadDashboard().then(async()=>{await initializeConversations();showPage("ai");}).catch(()=>{token=null;localStorage.removeItem("fitgpt_token");showApp(false);});else showApp(false);
+if(token)loadDashboard().then(()=>showPage("dashboard")).catch(()=>{token=null;localStorage.removeItem("fitgpt_token");showApp(false);});else showApp(false);
 
 
 async function refreshDailyLogs(){
@@ -38,112 +38,8 @@ async function refreshDailyLogs(){
     ].map(x=>`<div class="stat"><small>${x[0]}</small><strong>${x[1]}</strong><small>${x[2]}</small></div>`).join(""));
   }catch(e){host.innerHTML="<p class='muted'>Daily logbook is unavailable right now.</p>";}
 }
-function renderAiPreview(result){
-  pendingAiLog=result;
-  const host=$("ai-preview"); host.classList.remove("hidden");
-  const data=result.data||{};
-  const details=Object.entries(data).map(([k,v])=>`<div class="preview-row"><span>${k.replaceAll("_"," ")}</span><b>${v}</b></div>`).join("");
-  const questions=(result.questions||[]).map(q=>`<li>${q}</li>`).join("");
-  host.innerHTML=`<div class="preview-top"><div><span class="eyebrow">AI UNDERSTOOD</span><h3>${result.summary||"Review your log"}</h3></div><span class="category-pill">${result.category||"log"}</span></div>
-    ${details?'<div class="preview-data">'+details+'</div>':""}
-    ${questions?'<div class="questions"><b>Need to clarify</b><ul>'+questions+'</ul></div>':""}
-    <p class="muted">Check the details. Nothing is saved until you confirm.</p>
-    <div class="preview-buttons"><button id="confirm-ai-log" class="primary" type="button" ${result.category==="unknown"?"disabled":""}>Confirm & save</button><button id="discard-ai-log" class="secondary" type="button">Discard</button></div>`;
-  $("confirm-ai-log").onclick=async()=>{
-    try{
-      const out=await api("/api/ai/confirm",{method:"POST",body:JSON.stringify({category:result.category,summary:result.summary,data:result.data||{}})});
-      host.innerHTML=`<p class="success-text">✓ ${out.summary} — saved to your logbook.</p>`; appendChat("assistant","Saved! Your "+out.category+" entry is now in your shared MacroFitGPT logbook.");
-      pendingAiLog=null; $("unified-message").value=""; await loadDashboard();
-    }catch(e){host.insertAdjacentHTML("beforeend",`<p class="error">${e.message}</p>`);}
-  };
-  $("discard-ai-log").onclick=()=>{pendingAiLog=null;host.classList.add("hidden");};
-}
-function appendChat(role,content){
-  const host=$("ai-conversation"); if(!host)return;
-  const bubble=document.createElement("div");
-  bubble.className="chat-bubble "+(role==="user"?"user":"assistant");
-  bubble.textContent=content;
-  host.appendChild(bubble); host.scrollTop=host.scrollHeight;
-}
-let activeConversationId=null;
-let faqConversationId=null;
-let mainSending=false;
-let faqSending=false;
-const MAIN_CHAT_KEY="macrofit_main_chat_id";
-const FAQ_CHAT_KEY="macrofit_faq_chat_id";
-async function initializeConversations(){
-  const rows=await api("/api/conversations");
-  const savedMain=Number(localStorage.getItem(MAIN_CHAT_KEY)||0);
-  const savedFaq=Number(localStorage.getItem(FAQ_CHAT_KEY)||0);
-  const validMain=rows.find(row=>row.id===savedMain&&row.id!==savedFaq);
-  const fallbackMain=rows.find(row=>row.id!==savedFaq);
-  if(validMain) activeConversationId=validMain.id;
-  else if(fallbackMain) activeConversationId=fallbackMain.id;
-  else {
-    const row=await api("/api/conversations",{method:"POST",body:"{}"});
-    activeConversationId=row.id;
-  }
-  localStorage.setItem(MAIN_CHAT_KEY,String(activeConversationId));
-  const validFaq=rows.find(row=>row.id===savedFaq&&row.id!==activeConversationId);
-  if(validFaq) faqConversationId=validFaq.id;
-  else {
-    const row=await api("/api/conversations",{method:"POST",body:"{}"});
-    faqConversationId=row.id;
-  }
-  localStorage.setItem(FAQ_CHAT_KEY,String(faqConversationId));
-  await loadCoachHistory();
-  await loadFaqHistory();
-}
-async function loadCoachHistory(){
-  const host=$("ai-conversation"); if(!host||!token||!activeConversationId)return;
-  try{
-    const rows=await api("/api/coach/history?conversation_id="+encodeURIComponent(activeConversationId)+"&limit=100");
-    host.innerHTML="";
-    if(rows.length)rows.forEach(row=>appendChat(row.role,row.content));
-    else appendChat("assistant","Hey! I’m MacroFitGPT. Tell me what you ate, drank, trained or did today. I’ll help log it and keep your progress together.");
-  }catch(err){host.innerHTML="";appendChat("assistant","I couldn't load your log chat: "+err.message);}
-}
-function appendFaqMessage(role,content){
-  const host=$("faq-conversation"); if(!host)return;
-  const bubble=document.createElement("div");
-  bubble.className="chat-bubble "+(role==="user"?"user":"assistant");
-  bubble.textContent=content;
-  host.appendChild(bubble); host.scrollTop=host.scrollHeight;
-}
-async function loadFaqHistory(){
-  const host=$("faq-conversation"); if(!host||!token||!faqConversationId)return;
-  try{
-    const rows=await api("/api/coach/history?conversation_id="+encodeURIComponent(faqConversationId)+"&limit=100");
-    host.innerHTML="";
-    if(rows.length)rows.forEach(row=>appendFaqMessage(row.role,row.content));
-    else appendFaqMessage("assistant","Welcome to MacroFit FAQ. Ask me about nutrition, calories, macros, food choices, meal timing, workouts, recovery or general fitness. This space is for questions, not logging.");
-  }catch(err){host.innerHTML="";appendFaqMessage("assistant","I couldn't load FAQ chat: "+err.message);}
-}
-$("unified-ai-form").onsubmit=async e=>{
-  e.preventDefault();
-  const button=e.submitter||$("unified-ai-form").querySelector('button[type="submit"]');
-  const field=$("unified-message");
-  const message=field.value.trim();
-  if(!message||mainSending)return;
-  mainSending=true;
-  button.disabled=true; button.textContent="…";
-  appendChat("user",message);
-  field.value="";
-  try{
-    const result=await api("/api/ai/interpret",{method:"POST",body:JSON.stringify({message,conversation_id:activeConversationId})});
-    if(result.category==="note"||result.category==="unknown"){
-      appendChat("assistant",result.summary||"I couldn't identify that log yet.");
-      if(result.questions?.length) appendChat("assistant",result.questions.join(" "));
-      await loadCoachHistory();
-    }else{
-      renderAiPreview(result);
-      appendChat("assistant",result.summary||"I've prepared a log for you to review below.");
-    }
-  }catch(err){appendChat("assistant","I couldn't complete that just now: "+err.message);}
-  finally{mainSending=false;button.disabled=false;button.textContent="↑"; field.focus();}
-};
 async function quickLog(category,summary,data){
-  const out=await api("/api/ai/confirm",{method:"POST",body:JSON.stringify({category,summary,data})});
+  const out=await api("/api/logs/confirm",{method:"POST",body:JSON.stringify({category,summary,data})});
   $("quick-message").textContent="✓ "+out.summary; await loadDashboard();
 }
 $("water-form").onsubmit=async e=>{e.preventDefault();try{const ml=+$("water-amount").value;await quickLog("water",`Water intake: ${ml} ml`,{amount_ml:ml});e.target.reset();}catch(err){$("quick-message").textContent=err.message;}};
@@ -154,7 +50,7 @@ $("sleep-form").onsubmit=async e=>{e.preventDefault();try{const hours=+$("sleep-
 let historyOffset = 0;
 let historyHasMore = false;
 function showPage(page){
-  const titles={dashboard:"Overview",ai:"Logbook chat",faq:"MacroFit FAQ",food:"Nutrition",workout:"Training",train:"Train Workout",history:"Progress & history"};
+  const titles={dashboard:"Overview",library:"Training library",food:"Nutrition",workout:"Training",train:"Train Workout",history:"Progress & history"};
   const title=$("workspace-page-title"); if(title) title.textContent=titles[page]||"MacroFitGPT";
   document.querySelectorAll("[data-page-section]").forEach(section=>{
     section.classList.toggle("hidden",section.dataset.pageSection!==page);
