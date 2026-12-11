@@ -142,7 +142,7 @@ def estimate_food(payload: dict, user: User = Depends(current_user)):
     if requested_portion <= 0 or requested_portion > 100000:
         raise HTTPException(400, "Enter a valid portion weight.")
     recipe_details = str(payload.get("recipe_details", "") or "").strip()
-    if recipe_details and not payload.get("fdc_id"):
+    if recipe_details:
         recipe_result = estimate_recipe_portion(recipe_details, requested_portion,
             float(payload.get("cooked_weight_g")) if payload.get("cooked_weight_g") not in (None, "") else None)
         if recipe_result:
