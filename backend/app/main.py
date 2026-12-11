@@ -111,9 +111,9 @@ def estimate_food(payload: dict, user: User = Depends(current_user)):
     if "calories" in local:
         local["source"] = "MacroFit reference database"
         return local
-    quantity_match = re.search(r"(\\d+(?:\\.\\d+)?)\\s*(?:g|grams?)\\b", text_value, re.I)
+    quantity_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:g|grams?)\b", text_value, re.I)
     quantity_g = float(quantity_match.group(1)) if quantity_match else 100.0
-    query = re.sub(r"\\b\\d+(?:\\.\\d+)?\\s*(?:g|grams?)\\b", " ", text_value, flags=re.I).strip() or text_value
+    query = re.sub(r"\b\d+(?:\.\d+)?\s*(?:g|grams?)\b", " ", text_value, flags=re.I).strip() or text_value
     params = urllib.parse.urlencode({"search_terms": query, "search_simple": 1, "action": "process", "json": 1, "page_size": 6, "fields": "product_name,brands,nutriments,code"})
     request = urllib.request.Request("https://world.openfoodfacts.org/cgi/search.pl?" + params, headers={"User-Agent": "MacroFit/1.0 (food nutrition lookup)"})
     try:
