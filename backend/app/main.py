@@ -26,6 +26,9 @@ from app.unified_ai import interpret_message
 from app.ml import train_personal_calorie_model
 
 Base.metadata.create_all(bind=engine)
+if "portion_label" not in {column["name"] for column in inspect(engine).get_columns("food_logs")}:
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE food_logs ADD COLUMN portion_label VARCHAR(80)"))
 # Additive migration: keep old chat messages in a preserved legacy conversation.
 if "conversation_id" not in {column["name"] for column in inspect(engine).get_columns("coach_messages")}:
     with engine.begin() as connection:
@@ -212,7 +215,7 @@ def add_food(data: FoodIn, user: User = Depends(current_user), db: Session = Dep
 @app.get("/api/foods/today")
 def foods_today(user: User = Depends(current_user), db: Session = Depends(get_db)):
     result = daily_nutrition(db, user.id, india_today())
-    return {"date":result["date"],"totals":result["totals"],"entries":[{"id":r.id,"food_name":r.food_name,"quantity_g":r.quantity_g,"calories":r.calories,"protein_g":r.protein_g,"carbs_g":r.carbs_g,"fat_g":r.fat_g,"fibre_g":r.fibre_g,"logged_at":r.logged_at} for r in result["entries"]]}
+    return {"date":result["date"],"totals":result["totals"],"entries":[{"id":r.id,"food_name":r.food_name,"quantity_g":r.quantity_g,"portion_label":r.portion_label,"calories":r.calories,"protein_g":r.protein_g,"carbs_g":r.carbs_g,"fat_g":r.fat_g,"fibre_g":r.fibre_g,"logged_at":r.logged_at} for r in result["entries"]]}
 
 @app.post("/api/workouts")
 def add_workout(data: WorkoutIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
@@ -404,7 +407,7 @@ def history(day: date | None = None, limit: int = 200, offset: int = 0,
         logs_q = logs_q.where(DailyLog.logged_at >= start, DailyLog.logged_at < end)
     items = []
     for r in db.scalars(foods_q.order_by(FoodLog.logged_at.desc()).limit(limit + offset)).all():
-        items.append({"type":"food","id":r.id,"summary":r.food_name + " · " + str(r.quantity_g) + " g",
+        items.append({"type":"food","id":r.id,"summary":r.food_name + " · " + (r.portion_label or (str(r.quantity_g) + " g")),
             "logged_at":r.logged_at.isoformat(),"data":{"calories":r.calories,"protein_g":r.protein_g,
             "carbs_g":r.carbs_g,"fat_g":r.fat_g,"fibre_g":r.fibre_g}})
     for r in db.scalars(workouts_q.order_by(WorkoutLog.logged_at.desc()).limit(limit + offset)).all():
