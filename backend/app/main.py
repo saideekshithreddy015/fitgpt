@@ -13,12 +13,12 @@ from pathlib import Path
 from app.config import settings
 from app.database import Base, engine, get_db
 from app.models import User, FitnessProfile, FoodLog, WorkoutLog, CoachMessage, ChatConversation, DailyLog, WorkoutSession, WorkoutSet
-from app.schemas import ProfileIn, FoodIn, WorkoutIn, CoachIn
+from app.schemas import ProfileIn, FoodIn, WorkoutIn
 from app.security import hash_password, create_token, current_user
 from app.calculations import calculate_energy, estimate_workout_calories
 from app.services import daily_nutrition, workout_history, get_weight, save_food_log, save_workout_log
 from app.time_utils import india_today, india_day_utc_bounds
-from app.ai import parse_food_estimate, coach_reply
+from app.ai import parse_food_estimate
 from app.unified_ai import interpret_message
 from app.ml import train_personal_calorie_model
 
@@ -104,9 +104,45 @@ def save_profile(data: ProfileIn, user: User = Depends(current_user), db: Sessio
 
 @app.post("/api/foods/estimate")
 def estimate_food(payload: dict, user: User = Depends(current_user)):
-    text = str(payload.get("text", "")).strip()
-    if not text: raise HTTPException(400, "Enter a food description")
-    return parse_food_estimate(text)
+    text_value = str(payload.get("text", "")).strip()
+    if not text_value:
+        raise HTTPException(400, "Enter a food description")
+    local = parse_food_estimate(text_value)
+    if "calories" in local:
+        local["source"] = "MacroFit reference database"
+        return local
+    quantity_match = re.search(r"(\\d+(?:\\.\\d+)?)\\s*(?:g|grams?)\\b", text_value, re.I)
+    quantity_g = float(quantity_match.group(1)) if quantity_match else 100.0
+    query = re.sub(r"\\b\\d+(?:\\.\\d+)?\\s*(?:g|grams?)\\b", " ", text_value, flags=re.I).strip() or text_value
+    params = urllib.parse.urlencode({"search_terms": query, "search_simple": 1, "action": "process", "json": 1, "page_size": 6, "fields": "product_name,brands,nutriments,code"})
+    request = urllib.request.Request("https://world.openfoodfacts.org/cgi/search.pl?" + params, headers={"User-Agent": "MacroFit/1.0 (food nutrition lookup)"})
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        for product in result.get("products") or []:
+            n = product.get("nutriments") or {}
+            energy = n.get("energy-kcal_100g")
+            if energy is None and n.get("energy-kj_100g") is not None:
+                energy = float(n["energy-kj_100g"]) / 4.184
+            values = [energy, n.get("proteins_100g"), n.get("carbohydrates_100g"), n.get("fat_100g")]
+            if any(v is None for v in values):
+                continue
+            try:
+                per100 = {"calories": float(energy), "protein_g": float(n["proteins_100g"]), "carbs_g": float(n["carbohydrates_100g"]), "fat_g": float(n["fat_100g"]), "fibre_g": float(n.get("fiber_100g") or 0)}
+            except (TypeError, ValueError):
+                continue
+            factor = quantity_g / 100
+            return {"food_name": str(product.get("product_name") or query)[:180], "quantity_g": quantity_g,
+                    **{k: round(v * factor, 1) for k, v in per100.items()},
+                    "source": "Open Food Facts", "product_brand": str(product.get("brands") or "")[:120],
+                    "product_code": str(product.get("code") or "")[:40],
+                    "basis": "Product label values scaled from per 100 g", "needs_confirmation": True,
+                    "note": "Possible packaged-food match found. Check product and portion; community-submitted label data may be incomplete."}
+    except Exception:
+        pass
+    local["note"] = "No reliable match found in MacroFit's reference data or Open Food Facts. Enter values from a product label or trusted source before saving."
+    local["source"] = "No match"
+    return local
 
 @app.post("/api/foods")
 def add_food(data: FoodIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
@@ -132,65 +168,6 @@ def workouts(user: User = Depends(current_user), db: Session = Depends(get_db)):
 @app.post("/api/workouts/train-model")
 def train_model(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return train_personal_calorie_model(db,user.id)
-
-@app.get("/api/conversations")
-def list_conversations(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = db.scalars(select(ChatConversation).where(ChatConversation.user_id == user.id)
-        .order_by(ChatConversation.updated_at.desc()).limit(100)).all()
-    return [{"id": row.id, "title": row.title, "updated_at": row.updated_at} for row in rows]
-
-
-@app.post("/api/conversations")
-def create_conversation(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    row = ChatConversation(user_id=user.id, title="New chat")
-    db.add(row); db.commit(); db.refresh(row)
-    return {"id": row.id, "title": row.title, "updated_at": row.updated_at}
-
-
-@app.get("/api/coach/history")
-def coach_history(conversation_id: int, limit: int = 50, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    limit = max(1, min(limit, 100))
-    conversation = db.scalar(select(ChatConversation).where(
-        ChatConversation.id == conversation_id, ChatConversation.user_id == user.id))
-    if not conversation:
-        raise HTTPException(404, "Conversation not found")
-    rows = db.scalars(select(CoachMessage).where(
-        CoachMessage.user_id == user.id, CoachMessage.conversation_id == conversation_id)
-        .order_by(CoachMessage.created_at.desc()).limit(limit)).all()
-    return [{"role":r.role,"content":r.content,"created_at":r.created_at}
-        for r in reversed(rows)]
-
-
-@app.post("/api/coach")
-def coach(data: CoachIn, conversation_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    if not data.message.strip() or len(data.message) > 4000:
-        raise HTTPException(400, "Enter a message up to 4,000 characters")
-    profile_row = db.scalar(select(FitnessProfile).where(FitnessProfile.user_id == user.id))
-    profile = ({"age":profile_row.age,"sex":profile_row.sex,"height_cm":profile_row.height_cm,
-        "weight_kg":profile_row.weight_kg,"activity_level":profile_row.activity_level,"goal":profile_row.goal}
-        if profile_row else {})
-    today = daily_nutrition(db, user.id, india_today())
-    conversation = db.scalar(select(ChatConversation).where(
-        ChatConversation.id == conversation_id, ChatConversation.user_id == user.id))
-    if not conversation:
-        raise HTTPException(404, "Conversation not found")
-    history_rows = db.scalars(select(CoachMessage).where(
-        CoachMessage.user_id == user.id, CoachMessage.conversation_id == conversation_id)
-        .order_by(CoachMessage.created_at.desc()).limit(12)).all()
-    history = [{"role":r.role,"content":r.content} for r in reversed(history_rows)]
-    context = {"date_ist":india_today().isoformat(),"nutrition_totals":today["totals"],
-        "recent_workouts":[{"activity":w.activity,"duration_min":w.duration_min,
-        "calories_burned":w.calories_burned} for w in workout_history(db,user.id)[:5]]}
-    reply = coach_reply(data.message, profile=profile, history=history, context=context)
-    db.add_all([CoachMessage(user_id=user.id,conversation_id=conversation_id,role="user",content=data.message),
-        CoachMessage(user_id=user.id,conversation_id=conversation_id,role="assistant",content=reply)])
-    if conversation.title == "New chat":
-        conversation.title = data.message[:60]
-    conversation.updated_at = datetime.utcnow()
-    db.commit()
-    return {"reply":reply}
-
-
 
 @app.post("/api/train/start")
 def start_training_session(payload: dict, user: User = Depends(current_user), db: Session = Depends(get_db)):
@@ -312,45 +289,7 @@ def dashboard(user: User = Depends(current_user), db: Session = Depends(get_db))
 
 
 
-@app.post("/api/ai/interpret")
-def ai_interpret(payload: dict, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    message = str(payload.get("message", "")).strip()
-    if not message or len(message) > 2000:
-        raise HTTPException(400, "Enter a message up to 2,000 characters")
-    conversation_id = payload.get("conversation_id")
-    conversation = db.scalar(select(ChatConversation).where(
-        ChatConversation.id == conversation_id, ChatConversation.user_id == user.id))
-    if not conversation:
-        raise HTTPException(404, "Conversation not found")
-    recent = db.scalars(select(DailyLog).where(DailyLog.user_id == user.id).order_by(DailyLog.logged_at.desc()).limit(8)).all()
-    context = {"recent_logs": [{"category": r.category, "summary": r.summary} for r in recent]}
-    result = interpret_message(message, context)
-    # Keep the main logbook conversation self-contained without calling a language model.
-    if result.get("category") in ("note", "unknown"):
-        reply = result.get("summary", "I couldn't identify that log yet.")
-        if result.get("questions"):
-            reply += " " + " ".join(result["questions"])
-        db.add_all([
-            CoachMessage(user_id=user.id, conversation_id=conversation_id, role="user", content=message),
-            CoachMessage(user_id=user.id, conversation_id=conversation_id, role="assistant", content=reply)
-        ])
-        if conversation.title == "New chat":
-            conversation.title = message[:60]
-        conversation.updated_at = datetime.utcnow()
-        db.commit()
-    else:
-        db.add_all([
-            CoachMessage(user_id=user.id, conversation_id=conversation_id, role="user", content=message),
-            CoachMessage(user_id=user.id, conversation_id=conversation_id, role="assistant", content=result.get("summary", "I reviewed your update."))
-        ])
-        if conversation.title == "New chat":
-            conversation.title = message[:60]
-        conversation.updated_at = datetime.utcnow()
-        db.commit()
-    return result
-
-
-@app.post("/api/ai/confirm")
+@app.post("/api/logs/confirm")
 def ai_confirm(payload: dict, user: User = Depends(current_user), db: Session = Depends(get_db)):
     category = str(payload.get("category", ""))
     summary = str(payload.get("summary", "")).strip()[:500]
