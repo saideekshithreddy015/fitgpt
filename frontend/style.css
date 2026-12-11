@@ -227,3 +227,11 @@ body.sidebar-collapsed .sidebar-footer{justify-content:center;padding:12px 0 2px
 .conversation-link.active{background:#252525;color:#f1f1f1}
 body.sidebar-collapsed .chat-history-label,body.sidebar-collapsed .conversation-list{display:none!important}
 @media(max-width:760px){.conversation-list,.chat-history-label{display:none!important}}
+
+/* Separate FAQ AI question-and-answer workspace */
+.faq-hub{display:flex;flex-direction:column;min-height:calc(100vh - 145px)}
+.faq-hub .ai-heading{max-width:820px;width:100%;margin:0 auto}
+.faq-hub .ai-heading h2{margin:4px 0 8px}
+.faq-hub .ai-heading .muted{max-width:760px;line-height:1.55}
+.faq-hub .ai-conversation{flex:1 1 auto}
+.faq-hub .chat-composer{margin-top:8px}
