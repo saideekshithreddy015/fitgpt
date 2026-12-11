@@ -26,7 +26,7 @@ async function loadDashboard(){
  const totalsHost=$('food-day-total');if(totalsHost)totalsHost.textContent=foods.entries.length?'Day total: '+Math.round(n.calories||0)+' kcal · Protein '+Number(n.protein_g||0).toFixed(1)+' g · Carbs '+Number(n.carbs_g||0).toFixed(1)+' g · Fat '+Number(n.fat_g||0).toFixed(1)+' g':'Nothing logged yet';
  $('food-list').innerHTML=foods.entries.length?foods.entries.map(f=>{
   const logged=f.logged_at?new Date(/Z$|[+-]\d\d:\d\d$/.test(f.logged_at)?f.logged_at:f.logged_at+'Z').toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}):'';
-  return '<div class="food-log-entry"><div class="food-log-entry-top"><strong>'+escapeHtml(f.food_name)+'</strong><b>'+Math.round(f.calories)+' kcal</b></div><div class="food-log-entry-meta">'+Number(f.quantity_g).toFixed(0)+' g · P '+Number(f.protein_g).toFixed(1)+' g · C '+Number(f.carbs_g).toFixed(1)+' g · F '+Number(f.fat_g).toFixed(1)+' g · Fibre '+(f.fibre_g==null?'—':Number(f.fibre_g).toFixed(1)+' g')+(logged?' · '+logged:'')+'</div></div>';
+  return '<div class="food-log-entry"><div class="food-log-entry-top"><strong>'+escapeHtml(f.food_name)+'</strong><b>'+Math.round(f.calories)+' kcal</b></div><div class="food-log-entry-meta">'+(f.portion_label?f.portion_label+' · ':'')+Number(f.quantity_g).toFixed(0)+' g · P '+Number(f.protein_g).toFixed(1)+' g · C '+Number(f.carbs_g).toFixed(1)+' g · F '+Number(f.fat_g).toFixed(1)+' g · Fibre '+(f.fibre_g==null?'—':Number(f.fibre_g).toFixed(1)+' g')+(logged?' · '+logged:'')+'</div></div>';
  }).join(''):'<p class="muted">No food logged today yet. Calculate a food, then tap Add to today\'s log.</p>';
  $('workout-list').innerHTML=workouts.length?workouts.slice(0,8).map(w=>'<div class="list-item"><span>'+escapeHtml(w.activity)+' · '+w.duration_min+' min</span><b>'+w.calories_burned+' kcal</b></div>').join(''):'<p class="muted">No workouts logged yet.</p>';
  if(profile.profile){const p=profile.profile;$('age').value=p.age;$('sex').value=p.sex;$('height').value=p.height_cm;$('weight').value=p.weight_kg;$('activity').value=p.activity_level;$('goal').value=p.goal;}
@@ -60,7 +60,7 @@ function foodQuantityInGrams(match, food){
  else if(/dal|lentil|beans/.test(query))perCup=190;
  return {grams:perCup*fraction,label:null};
 }
-$("food-unit").addEventListener("change",()=>{$("cup-fraction-label").classList.toggle("hidden",$("food-unit").value!=="cup");$("count-unit-label").classList.toggle("hidden",$("food-unit").value!=="count");currentFoodEstimate=null;$("save-food-button").disabled=true;});
+$("food-unit").addEventListener("change",()=>{const unit=$("food-unit").value;$("cup-fraction-label").classList.toggle("hidden",unit!=="cup");$("count-unit-label").classList.toggle("hidden",unit!=="count");$("food-amount-label").firstChild.textContent=unit==="count"?"Number of pieces":unit==="lb"?"Amount (pounds) ":unit==="cup"?"Amount (cups) ":"Amount (grams) ";currentFoodEstimate=null;$("save-food-button").disabled=true;});
 $("food-text").addEventListener("input",()=>{currentFoodEstimate=null;$("save-food-button").disabled=true;});
 $("food-amount").addEventListener("input",()=>{currentFoodEstimate=null;$("save-food-button").disabled=true;});
 $("count-unit-name").addEventListener("input",()=>{currentFoodEstimate=null;$("save-food-button").disabled=true;});
@@ -86,9 +86,9 @@ async function calculateFood(){
   const rawFood=$("food-text").value.trim();if(!rawFood)throw new Error("Enter a food name first.");
   const leading=rawFood.match(/^([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|grams?)\\s+(?:of\\s+)?(.+)$/i);
   const trailing=rawFood.match(/^(.+?)\\s+([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|grams?)$/i);
-  let food=rawFood, grams=null, portionLabel=null;
-  if(leading){food=leading[3].trim();grams=Number(leading[1])*(leading[2].toLowerCase()==="kg"?1000:1);}
-  else if(trailing){food=trailing[1].trim();grams=Number(trailing[2])*(trailing[3].toLowerCase()==="kg"?1000:1);}
+  let food=rawFood, grams=null, portionLabel=null, hasInlineWeight=false;
+  if(leading){hasInlineWeight=true;food=leading[3].trim();grams=Number(leading[1])*(leading[2].toLowerCase()==="kg"?1000:1);}
+  else if(trailing){hasInlineWeight=true;food=trailing[1].trim();grams=Number(trailing[2])*(trailing[3].toLowerCase()==="kg"?1000:1);}
   if(!food)throw new Error("Enter a food name after the quantity.");
   const recipe=$("food-recipe").value.trim();
   $("estimate-food").disabled=true;$("estimate-food").textContent="Calculating…";$("food-note").textContent="Finding the closest food match and calculating your portion…";
@@ -101,11 +101,11 @@ async function calculateFood(){
   if(matches.length){
    matches.sort((a,b)=>scoreFoodMatch(food,b)-scoreFoodMatch(food,a));
    match=matches[0];
-   const portion=foodQuantityInGrams(match,food);grams=portion.grams;portionLabel=portion.label;
+   if(!hasInlineWeight){const portion=foodQuantityInGrams(match,food);grams=portion.grams;portionLabel=portion.label;}
    detail=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text:food+" "+grams.toFixed(1)+" g",fdc_id:match.fdc_id,recipe_details:recipe,cooked_weight_g:recipe?(Number($("food-cooked-weight").value)||null):null})});
   }else{
    if($("food-unit").value==="count")throw new Error("No reliable piece-size match was found. Choose a more specific food or enter grams.");
-   const portion=foodQuantityInGrams(null,food);grams=portion.grams;portionLabel=portion.label;
+   if(!hasInlineWeight){const portion=foodQuantityInGrams(null,food);grams=portion.grams;portionLabel=portion.label;}
    detail=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text:food+" "+grams.toFixed(1)+" g",recipe_details:recipe,cooked_weight_g:recipe?(Number($("food-cooked-weight").value)||null):null})});
    if(detail.source==="No match")throw new Error("I couldn't find a reliable match. Try adding the preparation, such as cooked rice or boiled egg.");
   }
