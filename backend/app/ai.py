@@ -126,3 +126,53 @@ def coach_reply(message: str, profile: dict | None = None, history: list[dict] |
         "I'm ready to chat, but the AI service isn't configured or couldn't be reached. "
         "Please check the Gemini API key in the app's server environment and try again."
     )
+
+
+RECIPE_INGREDIENTS = {
+    **FOODS,
+    "tomato": {"calories":18,"protein_g":0.9,"carbs_g":3.9,"fat_g":0.2,"fibre_g":1.2},
+    "onion": {"calories":40,"protein_g":1.1,"carbs_g":9.3,"fat_g":0.1,"fibre_g":1.7},
+    "cooking oil": {"calories":884,"protein_g":0,"carbs_g":0,"fat_g":100,"fibre_g":0},
+    "oil": {"calories":884,"protein_g":0,"carbs_g":0,"fat_g":100,"fibre_g":0},
+    "ghee": {"calories":900,"protein_g":0,"carbs_g":0,"fat_g":100,"fibre_g":0},
+}
+
+def estimate_recipe_portion(recipe_text: str, portion_g: float, cooked_weight_g: float | None = None):
+    """Estimate a homemade recipe from explicitly weighed, supported ingredients."""
+    if not recipe_text.strip() or portion_g <= 0:
+        return None
+    totals = {key: 0.0 for key in ("calories","protein_g","carbs_g","fat_g","fibre_g")}
+    matched, unknown, ingredient_weight = [], [], 0.0
+    for line in re.split(r"[,;\n]+", recipe_text.lower()):
+        match = re.search(r"(\d+(?:\.\d+)?)\s*(?:g|gram|grams)\s+(.+)", line.strip())
+        if not match:
+            if line.strip():
+                unknown.append(line.strip()[:60])
+            continue
+        weight = float(match.group(1))
+        ingredient = match.group(2).strip()
+        key = next((name for name in sorted(RECIPE_INGREDIENTS, key=len, reverse=True)
+                    if name in ingredient), None)
+        if not key:
+            unknown.append(ingredient[:60]); continue
+        ingredient_weight += weight
+        matched.append(key)
+        for nutrient, value in RECIPE_INGREDIENTS[key].items():
+            totals[nutrient] += value * weight / 100.0
+    if not matched or ingredient_weight <= 0:
+        return None
+    final_weight = float(cooked_weight_g or ingredient_weight)
+    if final_weight <= 0:
+        return None
+    factor = portion_g / final_weight
+    return {
+        "food_name": "Homemade recipe",
+        "quantity_g": float(portion_g),
+        **{key: round(value * factor, 1) for key, value in totals.items()},
+        "source": "MacroFit ingredient calculation",
+        "basis": f"Calculated from {len(matched)} recognised weighed ingredients and scaled to {portion_g:g} g of a {final_weight:g} g finished dish.",
+        "needs_confirmation": True,
+        "micronutrients": {},
+        "note": ("Some ingredients were not recognised or were not entered in grams: " + ", ".join(unknown[:5]) + ". Their nutrition is not included. " if unknown else "") +
+                "This is an estimate; cooking losses and ingredient brands can change the result."
+    }
