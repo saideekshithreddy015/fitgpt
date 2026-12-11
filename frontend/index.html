@@ -122,9 +122,9 @@
     <section class="panel food-log-panel" data-page-section="food">
       <div class="food-log-heading"><div><p class="eyebrow">SMART FOOD LOGBOOK</p><h2>Log your food</h2><p class="muted">Enter a food and amount. Press Enter to calculate nutrition instantly.</p></div></div>
       <form id="food-form">
-        <label>Food name<input id="food-text" placeholder="e.g. 200 g cooked rice, 2 boiled eggs, 150 g paneer" required></label>
+        <label>Food name<input id="food-text" placeholder="e.g. cooked white rice, paneer, grilled chicken" required></label>
         <div class="form-grid food-quantity-grid">
-          <label>Amount<input id="food-amount" type="number" value="100" min="0.01" step="any" required></label>
+          <label>Amount (grams)<input id="food-amount" type="number" value="100" min="0.01" step="any" required></label>
           <label>Unit<select id="food-unit"><option value="g">Grams (g)</option><option value="lb">Pounds (lb)</option><option value="cup">Cup measure</option></select></label>
           <label id="cup-fraction-label" class="hidden">Cup size<select id="cup-fraction"><option value="0.25">¼ cup</option><option value="0.5">½ cup</option><option value="0.75">¾ cup</option><option value="1" selected>1 cup</option></select></label>
         </div>
@@ -142,7 +142,7 @@
     </section>
     <section class="panel" data-page-section="workout"><h2>Log workout</h2><form id="workout-form"><label>Activity<input id="workout-name" placeholder="e.g. strength training" required></label><div class="form-grid"><label>Duration (minutes)<input id="workout-duration" type="number" min="1" required></label><label>Intensity<select id="workout-intensity"><option value="light">Light</option><option value="moderate" selected>Moderate</option><option value="vigorous">Vigorous</option></select></label></div><button class="primary">Save workout</button><p id="workout-message" class="muted"></p></form></section>
   </div>
-  <div class="grid lower"><section class="panel" data-page-section="food"><h2>Today's food</h2><div id="food-list" class="list"></div></section><section class="panel" data-page-section="workout"><h2>Recent workouts</h2><div id="workout-list" class="list"></div></section></div>
+  <div class="grid lower"><section class="panel food-day-panel" data-page-section="food"><div class="section-heading"><div><h2>Today's food</h2><p id="today-food-date" class="muted"></p></div></div><p id="food-day-total" class="food-day-total muted">Nothing logged yet</p><div id="food-list" class="list"></div></section><section class="panel" data-page-section="workout"><h2>Recent workouts</h2><div id="workout-list" class="list"></div></section></div>
 <section class="panel train-panel" data-page-section="train">
 <div class="section-heading"><div><p class="eyebrow">LIVE ACTIVITY</p><h2>Train Workout</h2><p class="muted">Start an activity, track it, then finish to save your session.</p></div><span id="gps-status" class="muted">GPS not started</span></div>
 <div class="train-controls"><label>Activity<select id="train-activity"><option>Walking</option><option>Running</option><option>Cycling</option><option>Cricket</option><option>Strength training</option><option>Other</option></select></label><label>Intensity<select id="train-intensity"><option value="light">Light</option><option value="moderate" selected>Moderate</option><option value="vigorous">Vigorous</option></select></label></div>
