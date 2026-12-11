@@ -67,7 +67,10 @@ def coach_reply(message: str, profile: dict | None = None, history: list[dict] |
             from openai import OpenAI
             client = OpenAI(
                 api_key=settings.gemini_api_key,
-                base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
+                base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+                # Retry transient provider/network failures such as HTTP 503.
+                max_retries=5,
+                timeout=60.0
             )
             result = client.chat.completions.create(
                 model=settings.gemini_model,
