@@ -212,7 +212,7 @@ def add_food(data: FoodIn, user: User = Depends(current_user), db: Session = Dep
 @app.get("/api/foods/today")
 def foods_today(user: User = Depends(current_user), db: Session = Depends(get_db)):
     result = daily_nutrition(db, user.id, india_today())
-    return {"date":result["date"],"totals":result["totals"],"entries":[{"id":r.id,"food_name":r.food_name,"quantity_g":r.quantity_g,"calories":r.calories,"protein_g":r.protein_g,"carbs_g":r.carbs_g,"fat_g":r.fat_g,"fibre_g":r.fibre_g} for r in result["entries"]]}
+    return {"date":result["date"],"totals":result["totals"],"entries":[{"id":r.id,"food_name":r.food_name,"quantity_g":r.quantity_g,"calories":r.calories,"protein_g":r.protein_g,"carbs_g":r.carbs_g,"fat_g":r.fat_g,"fibre_g":r.fibre_g,"logged_at":r.logged_at} for r in result["entries"]]}
 
 @app.post("/api/workouts")
 def add_workout(data: WorkoutIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
