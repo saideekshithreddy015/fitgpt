@@ -46,12 +46,12 @@ $("estimate-food").onclick=async()=>{
   $("food-preview").classList.add("hidden");$("save-food-button").disabled=true;currentFoodEstimate=null;
   const found=await api("/api/foods/search?q="+encodeURIComponent(food)),matches=found.foods||[];
   if(!matches.length){$("food-search-results").innerHTML="<p class='muted'>No matches found. Try a more specific food name or preparation.</p>";return;}
-  $("food-search-results").innerHTML="<h4>Choose the closest match</h4>"+matches.map((m,i)=>`<button type="button" class="food-match-option" data-match-index="${i}"><strong>${escapeHtml(m.description)}</strong><small>${escapeHtml(m.data_type)}${m.brand_owner?" · "+escapeHtml(m.brand_owner):""}</small></button>`).join("");
+  $("food-search-results").innerHTML="<h4>Choose the closest match</h4>"+matches.map((m,i)=>`<button type="button" class="food-match-option" data-match-index="${i}"><strong>${escapeHtml(m.description)}</strong><small>${escapeHtml(m.data_type)}${m.brand_owner?" · "+escapeHtml(m.brand_owner):""}${m.food_portions&&m.food_portions.length?" · Portions: "+m.food_portions.slice(0,3).map(p=>escapeHtml([p.amount,p.unit,p.modifier].filter(Boolean).join(" "))+" ("+Number(p.gram_weight).toFixed(0)+" g)").join(", "):""}</small></button>`).join("");
   $("food-search-results").querySelectorAll("[data-match-index]").forEach(btn=>btn.addEventListener("click",async()=>{
    const match=matches[Number(btn.dataset.matchIndex)];
    try{
     $("food-search-results").querySelectorAll("button").forEach(b=>b.disabled=true);$("food-note").textContent="Retrieving full nutrient details…";
-    const detail=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text:food+" "+grams.toFixed(1)+" g",fdc_id:match.fdc_id})});
+    const detail=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text:food+" "+grams.toFixed(1)+" g",fdc_id:match.fdc_id,recipe_details:recipe,cooked_weight_g:recipe?(Number($("food-cooked-weight").value)||null):null})});
     currentFoodEstimate={...detail,quantity_g:grams,food_name:detail.food_name||match.description,recipe_details:recipe||null};
     $("food-preview").classList.remove("hidden");$("food-preview-name").textContent=detail.food_name+" · "+grams.toFixed(1)+" g";
     $("food-preview-cal").textContent=Number(detail.calories).toFixed(1)+" kcal";$("food-preview-pro").textContent=Number(detail.protein_g).toFixed(1)+" g";
