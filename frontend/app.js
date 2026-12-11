@@ -39,28 +39,34 @@ $("food-text").addEventListener("input",()=>{currentFoodEstimate=null;$("save-fo
 $("food-amount").addEventListener("input",()=>{currentFoodEstimate=null;$("save-food-button").disabled=true;});
 $("estimate-food").onclick=async()=>{
  try{
-  const grams=foodQuantityInGrams(),food=$("food-text").value.trim();
-  if(!food)throw new Error("Enter a food name first.");
-  const recipe=$("food-recipe").value.trim();
-  const text=food+" "+grams.toFixed(1)+" g";
-  $("estimate-food").disabled=true;$("estimate-food").textContent="Calculating…";$("food-note").textContent="Finding a nutrition match for your portion…";
-  const out=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text,recipe_details:recipe,cooked_weight_g:recipe?(Number($("food-cooked-weight").value)||null):null})});
-  if(out.calories===undefined)throw new Error(out.note||"No reliable nutrition match. Try a more specific food name or enter values manually.");
-  currentFoodEstimate={...out,quantity_g:grams,food_name:food,recipe_details:recipe||null};
-  $("food-preview").classList.remove("hidden");
-  $("food-preview-name").textContent=food+" · "+grams.toFixed(1)+" g";
-  $("food-preview-cal").textContent=Number(out.calories).toFixed(1)+" kcal";
-  $("food-preview-pro").textContent=Number(out.protein_g).toFixed(1)+" g";
-  $("food-preview-carb").textContent=Number(out.carbs_g).toFixed(1)+" g";
-  $("food-preview-fat").textContent=Number(out.fat_g).toFixed(1)+" g";
-  $("food-preview-fibre").textContent=Number(out.fibre_g||0).toFixed(1)+" g";
-  const micros=out.micronutrients||{};
-  const microNames=Object.keys(micros);
-  $("food-micros-list").innerHTML=microNames.length?microNames.map(k=>'<span class="micro-chip">'+escapeHtml(k.replaceAll("_"," ")) +': '+escapeHtml(micros[k])+'</span>').join(""):"<p class='muted'>Micronutrient values are not available for this food match yet.</p>";
-  $("food-note").textContent=(out.note||out.basis||"Estimate ready for review.")+" Source: "+(out.source||"reference estimate")+". Values are estimates, not laboratory measurements.";
-  $("save-food-button").disabled=false;
- }catch(err){$("food-note").textContent=err.message;$("save-food-button").disabled=true;}
- finally{$("estimate-food").disabled=false;$("estimate-food").textContent="Calculate nutrition";}
+  const food=$("food-text").value.trim();if(!food)throw new Error("Enter a food name first.");
+  const grams=foodQuantityInGrams(),recipe=$("food-recipe").value.trim();
+  $("estimate-food").disabled=true;$("estimate-food").textContent="Searching…";$("food-note").textContent="Searching USDA FoodData Central…";
+  $("food-search-results").classList.remove("hidden");$("food-search-results").innerHTML="<p class='muted'>Searching nutrition database…</p>";
+  $("food-preview").classList.add("hidden");$("save-food-button").disabled=true;currentFoodEstimate=null;
+  const found=await api("/api/foods/search?q="+encodeURIComponent(food)),matches=found.foods||[];
+  if(!matches.length){$("food-search-results").innerHTML="<p class='muted'>No matches found. Try a more specific food name or preparation.</p>";return;}
+  $("food-search-results").innerHTML="<h4>Choose the closest match</h4>"+matches.map((m,i)=>`<button type="button" class="food-match-option" data-match-index="${i}"><strong>${escapeHtml(m.description)}</strong><small>${escapeHtml(m.data_type)}${m.brand_owner?" · "+escapeHtml(m.brand_owner):""}</small></button>`).join("");
+  $("food-search-results").querySelectorAll("[data-match-index]").forEach(btn=>btn.addEventListener("click",async()=>{
+   const match=matches[Number(btn.dataset.matchIndex)];
+   try{
+    $("food-search-results").querySelectorAll("button").forEach(b=>b.disabled=true);$("food-note").textContent="Retrieving full nutrient details…";
+    const detail=await api("/api/foods/estimate",{method:"POST",body:JSON.stringify({text:food+" "+grams.toFixed(1)+" g",fdc_id:match.fdc_id})});
+    currentFoodEstimate={...detail,quantity_g:grams,food_name:detail.food_name||match.description,recipe_details:recipe||null};
+    $("food-preview").classList.remove("hidden");$("food-preview-name").textContent=detail.food_name+" · "+grams.toFixed(1)+" g";
+    $("food-preview-cal").textContent=Number(detail.calories).toFixed(1)+" kcal";$("food-preview-pro").textContent=Number(detail.protein_g).toFixed(1)+" g";
+    $("food-preview-carb").textContent=Number(detail.carbs_g).toFixed(1)+" g";$("food-preview-fat").textContent=Number(detail.fat_g).toFixed(1)+" g";
+    $("food-preview-fibre").textContent=Number(detail.fibre_g||0).toFixed(1)+" g";
+    const micros=detail.micronutrients||{},names=Object.keys(micros);
+    $("food-micros-list").innerHTML=names.length?names.map(k=>'<span class="micro-chip">'+escapeHtml(k.replaceAll("_"," "))+': '+escapeHtml(micros[k])+'</span>').join(""):"<p class='muted'>Micronutrients are not available for this food match.</p>";
+    $("food-note").textContent=(detail.note||detail.basis||"Estimate ready.")+" Source: USDA FoodData Central. Review before saving.";
+    $("save-food-button").disabled=false;
+   }catch(err){$("food-note").textContent=err.message;$("save-food-button").disabled=true;}
+   finally{$("food-search-results").querySelectorAll("button").forEach(b=>b.disabled=false);}
+  }));
+  $("food-note").textContent="Select the correct food and preparation from the results.";
+ }catch(err){$("food-note").textContent=err.message;$("food-search-results").innerHTML="";}
+ finally{$("estimate-food").disabled=false;$("estimate-food").textContent="Search food database";}
 };
 $("food-form").onsubmit=async e=>{
  e.preventDefault();
