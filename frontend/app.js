@@ -64,8 +64,6 @@ function showPage(page){
   });
   if(page==="history") loadHistory(true);
   if(page==="train") loadTrainSessions();
-  if(page==="ai") loadCoachHistory();
-  if(page==="faq") loadFaqHistory();
 }
 document.querySelectorAll("[data-page]").forEach(button=>{
   button.addEventListener("click",()=>showPage(button.dataset.page));
@@ -202,7 +200,6 @@ async function loadHistory(reset=false){
 $("history-refresh")?.addEventListener("click",()=>loadHistory(true));
 $("history-more")?.addEventListener("click",()=>loadHistory(false));
 
-$("unified-message")?.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("unified-ai-form").requestSubmit($("unified-ai-form").querySelector('button[type="submit"]'));}});
 
 let activeTrainSession=null, trainWatchId=null, trainTimerId=null, trainRoute=[], trainExercises=[];
 function trainElapsed(){return activeTrainSession?Math.max(0,Math.floor((Date.now()-new Date(activeTrainSession.started_at+"Z").getTime())/1000)):0;}
@@ -250,37 +247,3 @@ if(sidebarToggle){
     localStorage.setItem("macrofit_sidebar_collapsed",document.body.classList.contains("sidebar-collapsed")?"1":"0");
   });
 }
-const toolsToggle=$("chat-tools-toggle"),toolsMenu=$("chat-tools-menu");
-if(toolsToggle&&toolsMenu){
-  toolsToggle.addEventListener("click",()=>toolsMenu.classList.toggle("hidden"));
-  document.addEventListener("click",e=>{
-    if(!toolsMenu.contains(e.target)&&e.target!==toolsToggle)toolsMenu.classList.add("hidden");
-  });
-  toolsMenu.querySelectorAll("[data-page]").forEach(button=>button.addEventListener("click",()=>{
-    toolsMenu.classList.add("hidden");showPage(button.dataset.page);
-  }));
-}
-const composerField=$("unified-message");
-if(composerField){
-  composerField.addEventListener("input",()=>{
-    composerField.style.height="auto";
-    composerField.style.height=Math.min(composerField.scrollHeight,160)+"px";
-  });
-}
-
-$("faq-ai-form")?.addEventListener("submit",async e=>{
-  e.preventDefault();
-  const field=$("faq-message"),button=e.submitter||$("faq-ai-form").querySelector('button[type="submit"]'),message=field.value.trim();
-  if(!message||!faqConversationId||faqSending)return;
-  faqSending=true;
-  button.disabled=true;button.textContent="…";appendFaqMessage("user",message);field.value="";
-  try{
-    const answer=await api("/api/coach?conversation_id="+encodeURIComponent(faqConversationId),{
-      method:"POST",
-      body:JSON.stringify({message:"Answer in MacroFit FAQ mode. This is an informational question about nutrition, food, calories, macros, diet, training, recovery or general fitness. Give a clear evidence-aware answer. Do not interpret this message as a request to log food, water, steps, sleep or workouts. Question: "+message})
-    });
-    appendFaqMessage("assistant",answer.reply);
-  }catch(err){appendFaqMessage("assistant","I couldn't answer that just now: "+err.message);}
-  finally{faqSending=false;button.disabled=false;button.textContent="↑";field.focus();}
-});
-$("faq-message")?.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();$("faq-ai-form").requestSubmit($("faq-ai-form").querySelector('button[type="submit"]'));}});
