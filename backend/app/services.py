@@ -12,6 +12,7 @@ def save_food_log(db: Session, user_id: int, data: dict) -> FoodLog:
         user_id=user_id,
         food_name=str(data["food_name"]).strip()[:180],
         quantity_g=float(data["quantity_g"]),
+        portion_label=(str(data.get("portion_label") or "").strip()[:80] or None),
         calories=float(data["calories"]),
         protein_g=float(data["protein_g"]),
         carbs_g=float(data["carbs_g"]),
