@@ -1,6 +1,9 @@
 import json
+import logging
 import re
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 FOODS = {
     "cooked rice": {"calories": 130, "protein_g": 2.7, "carbs_g": 28.2, "fat_g": 0.3, "fibre_g": 0.4},
@@ -75,8 +78,11 @@ def coach_reply(message: str, profile: dict | None = None, history: list[dict] |
             answer = result.choices[0].message.content
             if answer:
                 return answer
-        except Exception:
-            pass
+        except Exception as exc:
+            # Never log credentials or request headers; keep enough detail to diagnose provider failures.
+            logger.warning("Gemini chat request failed (%s)", type(exc).__name__)
+    else:
+        logger.warning("Gemini chat is not configured: GEMINI_API_KEY is missing")
 
     # Groq remains an optional fallback.
     if settings.groq_api_key:
@@ -92,8 +98,8 @@ def coach_reply(message: str, profile: dict | None = None, history: list[dict] |
             answer = result.choices[0].message.content
             if answer:
                 return answer
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Groq chat fallback failed (%s)", type(exc).__name__)
 
     # Optional OpenAI fallback only if Groq is unavailable and OpenAI is configured.
     if settings.openai_api_key:
@@ -108,9 +114,10 @@ def coach_reply(message: str, profile: dict | None = None, history: list[dict] |
             )
             if result.output_text:
                 return result.output_text
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("OpenAI chat fallback failed (%s)", type(exc).__name__)
 
+    logger.error("All configured conversational AI providers failed or are unavailable")
     return (
         "I'm ready to chat, but the AI service isn't configured or couldn't be reached. "
         "Please check the Gemini API key in the app's server environment and try again."
