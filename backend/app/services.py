@@ -18,6 +18,7 @@ def save_food_log(db: Session, user_id: int, data: dict) -> FoodLog:
         carbs_g=float(data["carbs_g"]),
         fat_g=float(data["fat_g"]),
         fibre_g=float(data.get("fibre_g", 0) or 0),
+        fibre_reported=bool(data.get("fibre_reported", data.get("fibre_g") is not None)),
     )
     if not row.food_name or row.quantity_g <= 0:
         raise ValueError("Food name and a positive quantity are required")
@@ -50,7 +51,9 @@ def daily_nutrition(db: Session, user_id: int, day: date):
         FoodLog.user_id == user_id, FoodLog.logged_at >= start, FoodLog.logged_at < end
     ).order_by(FoodLog.logged_at.desc())).all()
     keys = ["calories", "protein_g", "carbs_g", "fat_g", "fibre_g"]
-    totals = {k: round(sum(getattr(r, k) for r in rows), 1) for k in keys}
+    totals = {k: round(sum(getattr(r, k) for r in rows), 1) for k in keys if k != "fibre_g"}
+    totals["fibre_g"] = round(sum(r.fibre_g for r in rows), 1) if rows and all(r.fibre_reported for r in rows) else None
+    totals["fibre_reported_entries"] = sum(1 for r in rows if r.fibre_reported)
     return {"date": day.isoformat(), "totals": totals, "entries": rows}
 
 

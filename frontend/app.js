@@ -48,7 +48,7 @@ function foodQuantityInGrams(match, food){
   });
   if(!chosen)throw new Error("No reliable piece-size reference was found for this food. Enter grams or cups, or choose a more specific food match.");
   const gramsPerUnit=Number(chosen.gram_weight)/Math.max(Number(chosen.amount)||1,0.0001);
-  let unitName=(requested||chosen.modifier||chosen.unit||"piece").replace(/^\\d+(?:\\.\\d+)?\\s*/,"").trim()||"piece";
+  let unitName=(requested||chosen.modifier||chosen.unit||"piece").replace(/^\d+(?:\.\d+)?\s*/,"").trim()||"piece";
   return {grams:amount*gramsPerUnit,label:amount+" "+(amount===1?unitName:(unitName.endsWith("s")?unitName:unitName+"s"))};
  }
  const fraction=Number($("cup-fraction").value);let perCup=120;
@@ -66,15 +66,15 @@ $("food-amount").addEventListener("input",()=>{currentFoodEstimate=null;$("save-
 $("count-unit-name").addEventListener("input",()=>{currentFoodEstimate=null;$("save-food-button").disabled=true;});
 
 function scoreFoodMatch(query, match){
- const norm=v=>String(v||"").toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\\s+/g," ").trim();
+ const norm=v=>String(v||"").toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
  const q=norm(query), d=norm(match.description), tokens=q.split(" ").filter(t=>t.length>1);
  let score=0;
  if(d===q)score+=100;
  if(q&&d.includes(q))score+=45;
  for(const t of tokens) if(d.split(" ").includes(t))score+=12;
- if(/\\b(cooked|boiled)\\b/.test(q)) score+=/\\b(cooked|boiled)\\b/.test(d)?24:-28;
- if(/\\b(raw|uncooked)\\b/.test(q)) score+=/\\b(raw|uncooked)\\b/.test(d)?24:-28;
- if(/\\b(white|brown|whole|skim|low fat|full fat|boneless|skinless)\\b/.test(q)){
+ if(/\b(cooked|boiled)\b/.test(q)) score+=/\b(cooked|boiled)\b/.test(d)?24:-28;
+ if(/\b(raw|uncooked)\b/.test(q)) score+=/\b(raw|uncooked)\b/.test(d)?24:-28;
+ if(/\b(white|brown|whole|skim|low fat|full fat|boneless|skinless)\b/.test(q)){
   for(const t of q.split(" ")) if(["white","brown","whole","skim","boneless","skinless"].includes(t)) score+=d.includes(t)?10:-8;
  }
  score+=match.data_type==="Foundation"?5:match.data_type==="SR Legacy"?4:match.data_type==="Survey (FNDDS)"?2:0;
@@ -84,8 +84,8 @@ function scoreFoodMatch(query, match){
 async function calculateFood(){
  try{
   const rawFood=$("food-text").value.trim();if(!rawFood)throw new Error("Enter a food name first.");
-  const leading=rawFood.match(/^([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|grams?)\\s+(?:of\\s+)?(.+)$/i);
-  const trailing=rawFood.match(/^(.+?)\\s+([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|grams?)$/i);
+  const leading=rawFood.match(/^([0-9]+(?:\.[0-9]+)?)\s*(kg|g|grams?)\s+(?:of\s+)?(.+)$/i);
+  const trailing=rawFood.match(/^(.+?)\s+([0-9]+(?:\.[0-9]+)?)\s*(kg|g|grams?)$/i);
   let food=rawFood, grams=null, portionLabel=null, hasInlineWeight=false;
   if(leading){hasInlineWeight=true;food=leading[3].trim();grams=Number(leading[1])*(leading[2].toLowerCase()==="kg"?1000:1);}
   else if(trailing){hasInlineWeight=true;food=trailing[1].trim();grams=Number(trailing[2])*(trailing[3].toLowerCase()==="kg"?1000:1);}
@@ -149,7 +149,7 @@ $("food-form").onsubmit=async e=>{
  if(!currentFoodEstimate){await calculateFood();return;}
  try{
   const out=currentFoodEstimate;
-  await api("/api/foods",{method:"POST",body:JSON.stringify({food_name:out.food_name,quantity_g:out.quantity_g,calories:out.calories,protein_g:out.protein_g,carbs_g:out.carbs_g,fat_g:out.fat_g,fibre_g:out.fibre_g||0,portion_label:out.portion_label||null})});
+  await api("/api/foods",{method:"POST",body:JSON.stringify({food_name:out.food_name,quantity_g:out.quantity_g,calories:out.calories,protein_g:out.protein_g,carbs_g:out.carbs_g,fat_g:out.fat_g,fibre_g:out.fibre_g??0,fibre_reported:out.fibre_g!=null,portion_label:out.portion_label||null})});
   $("food-note").textContent="✓ Added to today's food log.";
   $("food-form").reset();$("food-preview").classList.add("hidden");$("cup-fraction-label").classList.add("hidden");$("count-unit-label").classList.add("hidden");$("save-food-button").disabled=true;currentFoodEstimate=null;
   await loadDashboard();
