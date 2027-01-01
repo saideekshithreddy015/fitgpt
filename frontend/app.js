@@ -149,7 +149,7 @@ $("food-form").onsubmit=async e=>{
  if(!currentFoodEstimate){await calculateFood();return;}
  try{
   const out=currentFoodEstimate;
-  await api("/api/foods",{method:"POST",body:JSON.stringify({food_name:out.food_name,quantity_g:out.quantity_g,calories:out.calories,protein_g:out.protein_g,carbs_g:out.carbs_g,fat_g:out.fat_g,fibre_g:out.fibre_g||0,portion_label:out.portion_label||null})});
+  await api("/api/foods",{method:"POST",body:JSON.stringify({food_name:out.food_name,quantity_g:out.quantity_g,calories:out.calories,protein_g:out.protein_g,carbs_g:out.carbs_g,fat_g:out.fat_g,fibre_g:out.fibre_g??0,fibre_reported:out.fibre_g!=null,portion_label:out.portion_label||null})});
   $("food-note").textContent="✓ Added to today's food log.";
   $("food-form").reset();$("food-preview").classList.add("hidden");$("cup-fraction-label").classList.add("hidden");$("count-unit-label").classList.add("hidden");$("save-food-button").disabled=true;currentFoodEstimate=null;
   await loadDashboard();
