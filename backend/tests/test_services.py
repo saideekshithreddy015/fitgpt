@@ -90,6 +90,7 @@ def test_unknown_fibre_is_not_reported_as_zero(db):
         "protein_g": 4, "carbs_g": 20, "fat_g": 2, "fibre_g": 0,
         "fibre_reported": False,
     })
+    row.logged_at = datetime(2026, 1, 2, 10, 0)
     db.commit()
     result = daily_nutrition(db, user.id, date(2026, 1, 2))
     assert row.fibre_reported is False
