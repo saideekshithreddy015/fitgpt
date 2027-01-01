@@ -156,7 +156,7 @@ def coach_reply(message: str, profile: dict | None = None, history: list[dict] |
 
     logger.error("All configured conversational AI providers failed or are unavailable")
     return (
-        "I'm ready to chat, but the AI service isn't configured or couldn't be reached. "
+        "I'm ready to chat, but the AI service is temporarily unavailable or not configured. "
         "Please check the Gemini API key in the app's server environment and try again."
     )
 
