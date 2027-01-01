@@ -52,7 +52,7 @@ def daily_nutrition(db: Session, user_id: int, day: date):
     ).order_by(FoodLog.logged_at.desc())).all()
     keys = ["calories", "protein_g", "carbs_g", "fat_g", "fibre_g"]
     totals = {k: round(sum(getattr(r, k) for r in rows), 1) for k in keys if k != "fibre_g"}
-    totals["fibre_g"] = round(sum(r.fibre_g for r in rows), 1) if all(r.fibre_reported for r in rows) else None
+    totals["fibre_g"] = round(sum(r.fibre_g for r in rows), 1) if rows and all(r.fibre_reported for r in rows) else None
     totals["fibre_reported_entries"] = sum(1 for r in rows if r.fibre_reported)
     return {"date": day.isoformat(), "totals": totals, "entries": rows}
 
