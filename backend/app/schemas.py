@@ -33,6 +33,7 @@ class FoodIn(BaseModel):
     carbs_g: float = Field(ge=0, le=1000)
     fat_g: float = Field(ge=0, le=500)
     fibre_g: float = Field(default=0, ge=0, le=200)
+    fibre_reported: bool = False
 
 class WorkoutIn(BaseModel):
     activity: str = Field(min_length=2, max_length=120)
