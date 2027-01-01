@@ -33,7 +33,7 @@ def test_food_log_persists_validated_values(db):
     user = make_user(db)
     row = save_food_log(db, user.id, {
         "food_name": "Cooked rice", "quantity_g": 250, "calories": 325,
-        "protein_g": 6.5, "carbs_g": 71, "fat_g": 0.7, "fibre_g": 1.0,
+        "protein_g": 6.5, "carbs_g": 71, "fat_g": 0.7, "fibre_g": 1.0, "fibre_reported": True,
     })
     db.commit()
     saved = db.get(FoodLog, row.id)
@@ -41,6 +41,7 @@ def test_food_log_persists_validated_values(db):
     assert saved.user_id == user.id
     assert saved.quantity_g == 250
     assert saved.calories == 325
+    assert saved.fibre_reported is True
 
 
 def test_food_log_rejects_negative_nutrition(db):
@@ -77,9 +78,23 @@ def test_daily_nutrition_uses_india_calendar_day_and_user_scope(db):
 
     result = daily_nutrition(db, first.id, day)
     assert result["totals"] == {
-        "calories": 200, "protein_g": 10, "carbs_g": 20, "fat_g": 4, "fibre_g": 0
+        "calories": 200, "protein_g": 10, "carbs_g": 20, "fat_g": 4, "fibre_g": None, "fibre_reported_entries": 0
     }
     assert [entry.food_name for entry in result["entries"]] == ["At start of IST day"]
+
+
+def test_unknown_fibre_is_not_reported_as_zero(db):
+    user = make_user(db)
+    row = save_food_log(db, user.id, {
+        "food_name": "Food with unreported fibre", "quantity_g": 100, "calories": 120,
+        "protein_g": 4, "carbs_g": 20, "fat_g": 2, "fibre_g": 0,
+        "fibre_reported": False,
+    })
+    db.commit()
+    result = daily_nutrition(db, user.id, date(2026, 1, 2))
+    assert row.fibre_reported is False
+    assert result["totals"]["fibre_g"] is None
+    assert result["totals"]["fibre_reported_entries"] == 0
 
 
 def test_workout_estimate_uses_saved_profile_weight(db):
