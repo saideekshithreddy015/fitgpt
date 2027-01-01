@@ -1,5 +1,5 @@
 from datetime import datetime, date
-from sqlalchemy import String, Integer, Float, DateTime, Date, ForeignKey, Text
+from sqlalchemy import String, Integer, Float, DateTime, Date, ForeignKey, Text, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
@@ -38,6 +38,7 @@ class FoodLog(Base):
     carbs_g: Mapped[float] = mapped_column(Float, default=0)
     fat_g: Mapped[float] = mapped_column(Float, default=0)
     fibre_g: Mapped[float] = mapped_column(Float, default=0)
+    fibre_reported: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     logged_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
     user = relationship("User", back_populates="foods")
 
