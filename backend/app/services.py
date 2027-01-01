@@ -18,7 +18,7 @@ def save_food_log(db: Session, user_id: int, data: dict) -> FoodLog:
         carbs_g=float(data["carbs_g"]),
         fat_g=float(data["fat_g"]),
         fibre_g=float(data.get("fibre_g", 0) or 0),
-        fibre_reported=bool(data.get("fibre_reported", False)),
+        fibre_reported=bool(data.get("fibre_reported", data.get("fibre_g") is not None)),
     )
     if not row.food_name or row.quantity_g <= 0:
         raise ValueError("Food name and a positive quantity are required")
