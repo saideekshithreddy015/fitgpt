@@ -33,7 +33,7 @@ def test_food_log_persists_validated_values(db):
     user = make_user(db)
     row = save_food_log(db, user.id, {
         "food_name": "Cooked rice", "quantity_g": 250, "calories": 325,
-        "protein_g": 6.5, "carbs_g": 71, "fat_g": 0.7, "fibre_g": 1.0, "fibre_reported": True,
+        "protein_g": 6.5, "carbs_g": 71, "fat_g": 0.7, "fibre_g": 1.0,
     })
     db.commit()
     saved = db.get(FoodLog, row.id)
